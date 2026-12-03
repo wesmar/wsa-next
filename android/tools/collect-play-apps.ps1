@@ -20,7 +20,7 @@
     image and the SHA-256 of every file, and the integration step checks them again.
 
     Google Play delivers an app's language splits only for the languages on the device's list,
-    so the reference installation lists every language first (tools/locales/SetLocales.java,
+    so the reference installation lists every language first (tools/locales/SetLocales.kt (build with tools/locales/build.ps1),
     the first language stays the UI's); Play then adds the missing language splits to every app
     by itself. With fewer than -MinLanguages languages the script stops: the image would greet
     the users of the missing languages with Play's "switching to your language" screen.
@@ -70,7 +70,7 @@ Invoke-Adb root | Out-Null
 Invoke-Adb wait-for-device | Out-Null
 $languages = @((Invoke-Shell 'settings get system system_locales') -split ',' | Where-Object { $_ })
 if ($languages.Count -lt $MinLanguages) {
-    throw "The device lists $($languages.Count) languages; Google Play delivers language splits only for listed ones. List them all first (tools/locales/SetLocales.java), let Play add the splits, then collect."
+    throw "The device lists $($languages.Count) languages; Google Play delivers language splits only for listed ones. List them all first (tools/locales/SetLocales.kt (build with tools/locales/build.ps1)), let Play add the splits, then collect."
 }
 
 # --- What Android knows about every package -------------------------------------------------

@@ -781,7 +781,7 @@ android/                      everything that builds the Android images
                               (Google Play variant)
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
-    locales/SetLocales.java   list every language on the device (Play then adds all language splits)
+    locales/SetLocales.kt    list every language on the device (build with locales/build.ps1)
     deploy-test.ps1           install images into a registered WSA 2407 and test the boot
     appcompat-test.ps1        start every installed app and report how it runs
     extract_images.sh         unpack WSA and AOSP GSI images into file trees
@@ -1252,7 +1252,7 @@ therefore carries those updates, integrated the way uupdump builds Windows image
 Microsoft's own servers:
 
 1. On a clean installation, signed in to Google Play, list every language on the device
-   (`android/tools/locales/SetLocales.java`; the first language stays the UI's). Google Play
+   (`android/tools/locales/SetLocales.kt` (build with `android/tools/locales/build.ps1`); the first language stays the UI's). Google Play
    delivers an app's language splits only for listed languages, and it adds the missing ones
    to every installed app on its own.
 2. Let Google Play update everything (Play services and WebView through their Play pages).

@@ -10,7 +10,7 @@ package {
 
 android_app {
     name: "WsaNextRegistration",
-    srcs: ["src/**/*.java"],
+    srcs: ["src/**/*.kt"],
     resource_dirs: ["res"],
     sdk_version: "current",
     system_ext_specific: true,
