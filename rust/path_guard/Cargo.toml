@@ -8,6 +8,9 @@ publish = false
 [lib]
 crate-type = ["staticlib"]
 
+[profile.dev]
+panic = "abort"
+
 [profile.release]
 panic = "abort"
 lto = true
