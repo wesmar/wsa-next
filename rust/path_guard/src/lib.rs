@@ -206,4 +206,24 @@ mod tests {
             assert!(validate_target_path(&units(path)), "{path}");
         }
     }
+    #[test]
+    fn exported_ffi_functions_validate_paths_and_null_pointers() {
+        let safe_target = units("system\\system.vhdx");
+        let unsafe_target = units("..\\escape");
+        let safe_tar = units("system/bin/app");
+        let unsafe_tar = units("../escape");
+        let reserved = units("CON.txt");
+        unsafe {
+            assert!(wsa_validate_target_path(safe_target.as_ptr(), safe_target.len()));
+            assert!(!wsa_validate_target_path(unsafe_target.as_ptr(), unsafe_target.len()));
+            assert!(wsa_validate_tar_path(safe_tar.as_ptr(), safe_tar.len()));
+            assert!(!wsa_validate_tar_path(unsafe_tar.as_ptr(), unsafe_tar.len()));
+            assert!(wsa_reserved_name(reserved.as_ptr(), reserved.len()));
+            assert!(!wsa_validate_target_path(core::ptr::null(), 1));
+            assert!(!wsa_validate_tar_path(core::ptr::null(), 1));
+            assert!(wsa_reserved_name(core::ptr::null(), 1));
+            assert!(!wsa_validate_target_path(core::ptr::null(), 0));
+        }
+    }
+
 }
