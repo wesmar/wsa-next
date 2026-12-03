@@ -4,6 +4,7 @@
 #include "install/Unpack.h"
 #include "net/Downloader.h"
 #include "support/Json.h"
+#include "support/PathGuard.h"
 #include "support/Text.h"
 #include <algorithm>
 #include <cwctype>
@@ -16,19 +17,9 @@ bool IsHex64(const std::wstring& s) {
     return s.size() == 64 && std::ranges::all_of(s, [](wchar_t c) { return std::iswxdigit(c) != 0; });
 }
 
-// A target must stay inside the install folder.
+// The Rust validator keeps manifest paths relative to the install folder.
 bool SafeTarget(const std::wstring& path) {
-    if (path.empty() || path.find(L':') != std::wstring::npos || path.front() == L'\\' || path.front() == L'/') return false;
-    std::size_t start = 0;
-    while (start <= path.size()) {
-        std::size_t end = path.find_first_of(L"\\/", start);
-        if (end == std::wstring::npos) end = path.size();
-        const std::wstring_view element(path.data() + start, end - start);
-        // "." and empty elements too: a disk or file target names a file (an archive may be ".").
-        if (element.empty() || element == L"." || element == L".." || Install::ReservedName(element) || element.find_first_of(L"*?\"<>|") != std::wstring_view::npos) return false;
-        start = end + 1;
-    }
-    return true;
+    return WN::Install::RustPathGuard::TargetPath(path);
 }
 
 }  // namespace

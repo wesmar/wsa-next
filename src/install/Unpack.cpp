@@ -1,13 +1,13 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "install/Unpack.h"
 #include "support/Handle.h"
+#include "support/PathGuard.h"
 #include "support/Sha256.h"
 #include "support/Text.h"
 #include <Windows.h>
 #include <zstd.h>
 #include <algorithm>
 #include <cstring>
-#include <cwctype>
 #include <functional>
 #include <optional>
 #include <string>
@@ -148,19 +148,7 @@ Result<> Staged::Commit() {
 }
 
 bool ReservedName(std::wstring_view element) {
-    if (element.empty() || element == L"." || element == L"..") return false;
-    if (element.back() == L'.' || element.back() == L' ') return true;  // Windows would drop them
-    // A device name counts up to the first dot ("NUL.txt" is NUL), whatever the case.
-    std::wstring base(element.substr(0, element.find(L'.')));
-    while (!base.empty() && base.back() == L' ') base.pop_back();
-    for (auto& c : base) c = static_cast<wchar_t>(std::towupper(c));
-    static constexpr std::wstring_view kDevices[] = {L"CON", L"PRN", L"AUX", L"NUL", L"CONIN$", L"CONOUT$"};
-    if (std::ranges::find(kDevices, std::wstring_view(base)) != std::end(kDevices)) return true;
-    if (base.size() == 4 && (base.starts_with(L"COM") || base.starts_with(L"LPT"))) {
-        const wchar_t n = base[3];
-        return (n >= L'0' && n <= L'9') || n == 0x00B9 || n == 0x00B2 || n == 0x00B3;  // also superscript 1-3
-    }
-    return false;
+    return RustPathGuard::ReservedName(element);
 }
 
 namespace {
@@ -198,6 +186,7 @@ bool ChecksumOk(const char* h) {
 
 Result<fs::path> SafePath(const std::string& name) {
     std::wstring wide = FromUtf8(name);
+    if (!RustPathGuard::TarPath(wide)) return Fail(Text::Format(IDS_TAR_UNSAFE, wide));
     std::ranges::replace(wide, L'/', L'\\');
     fs::path result;
     std::size_t start = 0;
@@ -207,9 +196,6 @@ Result<fs::path> SafePath(const std::string& name) {
         const std::wstring part = wide.substr(start, end - start);
         start = end + 1;
         if (part.empty() || part == L".") continue;
-        if (part == L".." || part.find_first_of(L":*?\"<>|") != std::wstring::npos || ReservedName(part) ||
-            std::ranges::any_of(part, [](wchar_t c) { return c < 0x20; }))
-            return Fail(Text::Format(IDS_TAR_UNSAFE, wide));
         result /= part;
     }
     return result;

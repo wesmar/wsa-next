@@ -25,6 +25,7 @@ $obj = Join-Path $PSScriptRoot 'obj'
 
 if ($Clean) {
     Remove-Item -LiteralPath $obj -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $PSScriptRoot 'rust\path_guard\target') -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -Path (Join-Path $bin 'WSA-Next*'), (Join-Path $bin 'build-receipt.json') -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $bin 'language') -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host 'Cleaned obj\ and the build output in bin\.' -ForegroundColor Green
@@ -32,7 +33,10 @@ if ($Clean) {
 }
 
 function Get-Inputs {
-    $paths = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src'), (Join-Path $PSScriptRoot 'third_party') -Recurse -File | Select-Object -ExpandProperty FullName)
+    $rustTarget = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'rust\path_guard\target')) + [IO.Path]::DirectorySeparatorChar
+    $paths = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src'), (Join-Path $PSScriptRoot 'third_party'), (Join-Path $PSScriptRoot 'rust') -Recurse -File |
+        Where-Object { -not $_.FullName.StartsWith($rustTarget, [StringComparison]::OrdinalIgnoreCase) } |
+        Select-Object -ExpandProperty FullName)
     $paths += $project, "$project.filters", $PSCommandPath
     @($paths | Sort-Object | ForEach-Object {
         [pscustomobject]@{ path = [IO.Path]::GetRelativePath($PSScriptRoot, $_); sha256 = (Get-FileHash -LiteralPath $_).Hash }
@@ -86,6 +90,9 @@ if (-not $sdk) { throw "No complete Windows SDK ($($toolchain.host) rc.exe, head
 Write-Host "MSVC $($toolchain.msvc)  |  Windows SDK $($sdk.Name)  |  toolset $toolset  |  $Configuration x64  |  $($toolchain.host) tools" -ForegroundColor Cyan
 
 # --- Build ------------------------------------------------------------------------
+$cargo = Get-Command cargo -ErrorAction SilentlyContinue
+if (-not $cargo) { throw 'Rust Cargo was not found. Install the Rust MSVC toolchain and add cargo to PATH.' }
+
 $inputs = Get-Inputs
 $arguments = @(
     $project, "/p:Configuration=$Configuration", '/p:Platform=x64', "/p:PlatformToolset=$toolset",
