@@ -37,7 +37,7 @@ function Get-Inputs {
     $paths = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src'), (Join-Path $PSScriptRoot 'third_party'), (Join-Path $PSScriptRoot 'rust') -Recurse -File |
         Where-Object { -not $_.FullName.StartsWith($rustTarget, [StringComparison]::OrdinalIgnoreCase) } |
         Select-Object -ExpandProperty FullName)
-    $paths += $project, "$project.filters", $PSCommandPath
+    $paths += $project, "$project.filters", $PSCommandPath, (Join-Path $PSScriptRoot 'rust-toolchain.toml')
     @($paths | Sort-Object | ForEach-Object {
         [pscustomobject]@{ path = [IO.Path]::GetRelativePath($PSScriptRoot, $_); sha256 = (Get-FileHash -LiteralPath $_).Hash }
     })
@@ -91,7 +91,10 @@ Write-Host "MSVC $($toolchain.msvc)  |  Windows SDK $($sdk.Name)  |  toolset $to
 
 # --- Build ------------------------------------------------------------------------
 $cargo = Get-Command cargo -ErrorAction SilentlyContinue
-if (-not $cargo) { throw 'Rust Cargo was not found. Install the Rust MSVC toolchain and add cargo to PATH.' }
+$rustc = Get-Command rustc -ErrorAction SilentlyContinue
+if (-not $cargo -or -not $rustc) { throw 'Rust Cargo and rustc were not found. Install the Rust MSVC toolchain and add cargo/rustc to PATH.' }
+$cargoVersion = (& $cargo.Source --version).Trim()
+$rustcVersion = (& $rustc.Source --version).Trim()
 
 $inputs = Get-Inputs
 $arguments = @(
@@ -114,7 +117,7 @@ $outputs = @($outputs | ForEach-Object {
 })
 [pscustomobject]@{
     configuration = $Configuration; msvc = $toolchain.msvc; sdk = $sdk.Name; toolset = $toolset; toolHost = $toolchain.host
-    visualStudio = $toolchain.vs; inputs = $inputs; outputs = $outputs
+    visualStudio = $toolchain.vs; cargo = $cargoVersion; rustc = $rustcVersion; inputs = $inputs; outputs = $outputs
 } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $bin 'build-receipt.json') -Encoding utf8
 $outputs | Format-Table -AutoSize
 Write-Host "Build succeeded (/W4 /WX /sdl /guard:cf, CET, /Brepro). Receipt: bin\build-receipt.json" -ForegroundColor Green
