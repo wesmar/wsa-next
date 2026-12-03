@@ -54,7 +54,10 @@
     <ResourceCompile>
       <AdditionalIncludeDirectories>$(ProjectDir)src\resources;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ResourceCompile>
-    <PreBuildEvent>
+    <PreBuildEvent Condition="'$(Configuration)'=='Debug'">
+      <Command>cargo build --locked --manifest-path "$(ProjectDir)rust\\path_guard\\Cargo.toml" --target x86_64-pc-windows-msvc</Command>
+    </PreBuildEvent>
+    <PreBuildEvent Condition="'$(Configuration)'=='Release'">
       <Command>cargo build --locked --manifest-path "$(ProjectDir)rust\\path_guard\\Cargo.toml" --release --target x86_64-pc-windows-msvc</Command>
     </PreBuildEvent>
     <Link>
@@ -64,7 +67,8 @@
       <RandomizedBaseAddress>true</RandomizedBaseAddress>
       <DataExecutionPrevention>true</DataExecutionPrevention>
       <CETCompat>true</CETCompat>
-      <AdditionalLibraryDirectories>$(ProjectDir)rust\path_guard\target\x86_64-pc-windows-msvc\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories Condition="'$(Configuration)'=='Debug'">$(ProjectDir)rust\path_guard\target\x86_64-pc-windows-msvc\debug;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories Condition="'$(Configuration)'=='Release'">$(ProjectDir)rust\path_guard\target\x86_64-pc-windows-msvc\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>wsa_path_guard.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalOptions>/Brepro /PDBALTPATH:%_PDB% %(AdditionalOptions)</AdditionalOptions>
     </Link>
