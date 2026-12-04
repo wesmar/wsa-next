@@ -15,8 +15,8 @@ namespace WN::Nfc::Wire {
 
 inline constexpr std::array<std::uint8_t, 4> kMagic{'W', 'S', 'N', 'F'};
 inline constexpr std::uint8_t kVersion = 1;
-inline constexpr std::size_t kHeaderSize = 8;
-inline constexpr std::size_t kMaxPayload = 0xFFFF;
+inline constexpr std::size_t kHeaderSize = 10;
+inline constexpr std::size_t kMaxPayload = 1024 * 1024;
 inline constexpr std::size_t kMaxBuffered = 2 * (kHeaderSize + kMaxPayload);
 
 enum class Type : std::uint8_t {
@@ -46,8 +46,11 @@ inline std::vector<std::uint8_t> Encode(Type type, std::span<const std::uint8_t>
     bytes.insert(bytes.end(), kMagic.begin(), kMagic.end());
     bytes.push_back(kVersion);
     bytes.push_back(static_cast<std::uint8_t>(type));
-    bytes.push_back(static_cast<std::uint8_t>(payload.size() >> 8));
-    bytes.push_back(static_cast<std::uint8_t>(payload.size()));
+    const auto length = static_cast<std::uint32_t>(payload.size());
+    bytes.push_back(static_cast<std::uint8_t>(length >> 24));
+    bytes.push_back(static_cast<std::uint8_t>(length >> 16));
+    bytes.push_back(static_cast<std::uint8_t>(length >> 8));
+    bytes.push_back(static_cast<std::uint8_t>(length));
     bytes.insert(bytes.end(), payload.begin(), payload.end());
     return bytes;
 }
@@ -73,7 +76,11 @@ public:
         }
         if (m_buffer[4] != kVersion || !IsKnownType(m_buffer[5])) return Fail();
 
-        const std::size_t length = (static_cast<std::size_t>(m_buffer[6]) << 8) | m_buffer[7];
+        const std::size_t length = (static_cast<std::size_t>(m_buffer[6]) << 24) |
+                                   (static_cast<std::size_t>(m_buffer[7]) << 16) |
+                                   (static_cast<std::size_t>(m_buffer[8]) << 8) |
+                                   static_cast<std::size_t>(m_buffer[9]);
+        if (length > kMaxPayload) return Fail();
         const std::size_t total = kHeaderSize + length;
         if (m_buffer.size() < total) return std::nullopt;
 
