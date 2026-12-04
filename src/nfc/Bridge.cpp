@@ -64,22 +64,39 @@ std::vector<std::uint8_t> ReaderState(const Connection* connection, LONG error) 
     return payload;
 }
 
-std::unique_ptr<Connection> FindCard(LONG& error) {
+// Refreshing PC/SC state is deliberately separate from APDU exchange. Each Android
+// ReaderState poll performs a read-only PC/SC inspection, so card insertion/removal is
+// reflected in NFC discovery without sending a command APDU to the card.
+void RefreshCard(std::unique_ptr<Connection>& card, LONG& error) {
     const Scan scan = Inspect();
     if (scan.error != SCARD_S_SUCCESS) {
+        card.reset();
         error = scan.error;
-        return {};
+        return;
     }
+
+    const Reader* present = nullptr;
     for (const Reader& reader : scan.readers) {
-        if (reader.error != SCARD_S_SUCCESS) continue;
-        auto connection = Connection::Open(reader.name, error);
-        if (connection) {
-            Bt::Log("nfc: connected to PC/SC reader");
-            return connection;
+        if (reader.error == SCARD_S_SUCCESS) {
+            present = &reader;
+            break;
         }
     }
-    error = SCARD_E_NO_SMARTCARD;
-    return {};
+    if (!present) {
+        card.reset();
+        error = SCARD_E_NO_SMARTCARD;
+        return;
+    }
+
+    if (card && card->reader() == present->name &&
+        card->protocol() == present->protocol && card->atr() == present->atr) {
+        error = SCARD_S_SUCCESS;
+        return;
+    }
+
+    card.reset();
+    card = Connection::Open(present->name, error);
+    if (!card && error == SCARD_S_SUCCESS) error = SCARD_E_NO_SMARTCARD;
 }
 
 void ServeSession(std::uintptr_t handle, std::stop_token stop) {
@@ -114,7 +131,7 @@ void ServeSession(std::uintptr_t handle, std::stop_token stop) {
                 greeted = true;
                 const std::array<std::uint8_t, 4> hello{'P', 'C', 'S', 'C'};
                 if (!SendFrame(socket, Type::Hello, hello)) return;
-                card = FindCard(cardError);
+                RefreshCard(card, cardError);
                 if (!sendState()) return;
                 break;
             }
@@ -123,7 +140,7 @@ void ServeSession(std::uintptr_t handle, std::stop_token stop) {
                     Bt::Log("nfc: unexpected reader-state request");
                     return;
                 }
-                if (!card) card = FindCard(cardError);
+                RefreshCard(card, cardError);
                 if (!sendState()) return;
                 break;
             case Type::ApduRequest: {
@@ -131,7 +148,7 @@ void ServeSession(std::uintptr_t handle, std::stop_token stop) {
                     Bt::Log("nfc: invalid APDU request");
                     return;
                 }
-                if (!card) card = FindCard(cardError);
+                RefreshCard(card, cardError);
                 TransmitResult result;
                 if (card) {
                     result = card->Exchange(frame->payload);
