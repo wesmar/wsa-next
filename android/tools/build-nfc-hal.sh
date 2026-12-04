@@ -101,6 +101,7 @@ build_one() {
         -Wall -Wextra -Werror -Wno-unused-parameter \
         -I "$GEN/include" \
         -I "$PLATFORM/optional/libbinder_ndk_cpp" \
+        -I "$PLATFORM/optional/libbinder_ndk_cpp/include" \
         -I "$ROOT/android/device/wsa/wsa_x86_64/nfc" \
         "${GENERATED[@]}" \
         "$ROOT/android/device/wsa/wsa_x86_64/nfc/WsaNfc.cpp" \
