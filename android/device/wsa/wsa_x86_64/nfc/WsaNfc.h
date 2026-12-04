@@ -35,8 +35,10 @@ public:
     ndk::ScopedAStatus controlGranted(NfcStatus* status) override;
 
 private:
-    bool ConnectBridge();
-    void CloseBridge();
+    bool StartBridge();
+    void StopBridge();
+    void AcceptLoop();
+    void DropBridgeLocked();
     bool SendFrameLocked(WN::Nfc::Wire::Type type, std::span<const std::uint8_t> payload);
     bool ReceiveFrameLocked(WN::Nfc::Wire::Frame& frame);
     bool PollReaderStateLocked(bool& ready);
@@ -54,6 +56,7 @@ private:
     std::shared_ptr<INfcClientCallback> mCallback;
     std::vector<std::uint8_t> mPendingData;
     int mBridgeFd = -1;
+    int mListenerFd = -1;
     bool mOpened = false;
     std::atomic_bool mStopPoll{false};
     std::atomic_bool mVerbose{false};
@@ -62,6 +65,7 @@ private:
     std::atomic_bool mTargetAnnounced{false};
     std::atomic_bool mActivated{false};
     std::thread mPollThread;
+    std::thread mAcceptThread;
 };
 
 }  // namespace aidl::android::hardware::nfc::wsa
