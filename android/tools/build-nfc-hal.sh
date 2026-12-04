@@ -56,7 +56,7 @@ AIDL_INFC=$(find "$AIDL_ROOT" -path '*/aidl_api/android.hardware.nfc/current/and
 }
 AIDL_API=${AIDL_INFC%/android/hardware/nfc/INfc.aidl}
 mapfile -t AIDL_FILES < <(find "$AIDL_API/android/hardware/nfc" -maxdepth 1 -name '*.aidl' -type f | sort)
-"$AIDL" --lang=ndk --structured --version=2 -I "$AIDL_API" \
+"$AIDL" --lang=ndk --structured --stability=vintf --version=2 -I "$AIDL_API" \
     -o "$GEN/src/" -h "$GEN/include/" "${AIDL_FILES[@]}"
 mapfile -t GENERATED < <(find "$GEN/src" -name '*.cpp' -type f | sort)
 [[ ${#GENERATED[@]} -gt 0 ]] || { echo "AIDL compiler generated no C++ sources." >&2; exit 1; }
