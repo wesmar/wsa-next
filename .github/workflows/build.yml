@@ -1,0 +1,42 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Release (${{ matrix.platform }})
+    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: x64
+            output_dir: bin
+          - platform: ARM64
+            output_dir: bin/arm64
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build WSA-Next
+        shell: pwsh
+        run: ./build.ps1 -Configuration Release -Platform ${{ matrix.platform }}
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: WSA-Next-${{ matrix.platform }}
+          if-no-files-found: error
+          path: |
+            ${{ matrix.output_dir }}/WSA-Next.exe
+            ${{ matrix.output_dir }}/build-receipt.json
+            ${{ matrix.output_dir }}/language/*.lng
