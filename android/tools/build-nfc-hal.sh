@@ -12,7 +12,7 @@ SDK_ROOT=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 NDK_ROOT=${ANDROID_NDK_HOME:-}
 OUT=${1:-"$ROOT/out/nfc-hal"}
 AIDL_TAG=android-15.0.0_r36
-AIDL_URL="https://android.googlesource.com/platform/hardware/interfaces/+archive/refs/tags/$AIDL_TAG/nfc/aidl.tar.gz"
+AIDL_URL="https://android.googlesource.com/platform/hardware/interfaces/+archive/refs/tags/$AIDL_TAG/nfc.tar.gz"
 BUILD_TOOLS_VERSION=35.0.0
 PLATFORM_VERSION=35
 
