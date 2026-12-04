@@ -145,24 +145,27 @@ void NciInitializationPackets() {
     CHECK(CoreResetResponse() == reset);
 
     const auto init = CoreInitResponse();
-    CHECK(init.size() == 18);
-    CHECK(init[0] == 0x40 && init[1] == kCoreInit && init[2] == 15);
+    CHECK(init.size() == 21);
+    CHECK(init[0] == 0x40 && init[1] == kCoreInit && init[2] == 18);
     CHECK(init[3] == 0x00);
     CHECK(init[8] == 0x01);
     CHECK(init[9] == kRfInterfaceIsoDep);
-    CHECK(init.back() == 0x00);
+    CHECK(init[10] == 0x01);
+    CHECK(init[11] == 0x00 && init[12] == 0x00);
+    CHECK(init[17] == 0x00);
 }
 
 void NciDiscoveryPackets() {
     using namespace WN::Nfc::Nci;
     const auto discover = TypeADiscoveryNotification();
-    CHECK(discover.size() == 18);
+    CHECK(discover.size() == 16);
     CHECK(discover[0] == (kMessageNotification | kRfGroup));
     CHECK(discover[1] == kRfDiscover);
-    CHECK(discover[2] == 15);
+    CHECK(discover[2] == 13);
     CHECK(discover[3] == 0x01);
     CHECK(discover[4] == kProtocolIsoDep);
-    CHECK(discover[9] == 0x08);
+    CHECK(discover[6] == 0x08);
+    CHECK(discover[15] == 0x00);
 
     const auto activated = TypeAActivatedNotification();
     CHECK(activated.size() == 27);
@@ -171,6 +174,7 @@ void NciDiscoveryPackets() {
     CHECK(activated[2] == 24);
     CHECK(activated[4] == kRfInterfaceIsoDep);
     CHECK(activated[5] == kProtocolIsoDep);
+    CHECK(activated[18] == 0x00); // NFC-A poll mode
     CHECK(activated[22] == 0x05); // ATS length
 }
 
