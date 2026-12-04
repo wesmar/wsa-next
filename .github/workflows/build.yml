@@ -27,6 +27,10 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
+      - name: Test NFC wire protocol
+        shell: pwsh
+        run: ./tests/nfc/run-tests.ps1
+
       - name: Build WSA-Next
         shell: pwsh
         run: ./build.ps1 -Configuration Release -Platform ${{ matrix.platform }}
