@@ -141,3 +141,78 @@ jobs:
             ${{ matrix.output_dir }}/WSA-Next*.zip
             ${{ matrix.output_dir }}/build-receipt.json
             ${{ matrix.output_dir }}/language/*.lng
+
+  release:
+    name: Publish WSA-Next 0.2.3
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nfc-pcsc-bridge'
+    needs:
+      - build
+      - android-nfc-hal
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out release notes
+        uses: actions/checkout@v7
+
+      - name: Download x64 Windows package
+        uses: actions/download-artifact@v7
+        with:
+          name: WSA-Next-x64
+          path: dist/windows-x64
+
+      - name: Download ARM64 Windows package
+        uses: actions/download-artifact@v7
+        with:
+          name: WSA-Next-ARM64
+          path: dist/windows-arm64
+
+      - name: Download patched Android components
+        uses: actions/download-artifact@v7
+        with:
+          name: WSA-NFC-Components
+          path: dist/nfc-components
+
+      - name: Publish x64 Android component manifest
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: components
+          name: WSA-Next Android 15 components (x64)
+          body: Android 15 x64 component manifest. Only system_ext is fork-patched; unchanged components are downloaded from the upstream WSA-Next release.
+          files: |
+            dist/nfc-components/x64/manifest.json
+            dist/nfc-components/x64/system_ext.vhdx.zst
+          make_latest: false
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish ARM64 Android component manifest
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: arm64-preview
+          name: WSA-Next Android 15 components (ARM64)
+          body: Android 15 ARM64 component manifest. Only system_ext is fork-patched; unchanged components are downloaded from the upstream WSA-Next release.
+          files: |
+            dist/nfc-components/arm64/manifest.json
+            dist/nfc-components/arm64/system_ext.vhdx.zst
+          make_latest: false
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Windows installers
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.2.3
+          name: WSA-Next 0.2.3 — NFC bridge preview
+          body_path: .github/RELEASE_NOTES.md
+          files: |
+            dist/windows-x64/WSA-Next.msi
+            dist/windows-x64/WSA-Next.zip
+            dist/windows-arm64/WSA-Next-arm64.msi
+            dist/windows-arm64/WSA-Next-arm64.zip
+          make_latest: true
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
