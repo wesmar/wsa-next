@@ -87,7 +87,7 @@ path = pathlib.Path(sys.argv[1])
 text = path.read_text(encoding="utf-8")
 domain = "hal_bluetooth_wsa"
 for attribute in ("hal_nfc", "hal_nfc_server"):
-    pattern = re.compile(r"\\(typeattributeset\\s+" + attribute + r"\\s+\\(([^()]*)\\)\\)")
+    pattern = re.compile(r"\(typeattributeset\s+" + attribute + r"\s+\(([^()]*)\)\)")
     match = pattern.search(text)
     if match:
         members = match.group(1).split()
@@ -95,7 +95,7 @@ for attribute in ("hal_nfc", "hal_nfc_server"):
             members.append(domain)
             text = text[:match.start(1)] + " ".join(members) + text[match.end(1):]
     else:
-        text += f"\\n(typeattributeset {attribute} ({domain}))\\n"
+        text += f"\n(typeattributeset {attribute} ({domain}))\n"
 path.write_text(text, encoding="utf-8")
 PY
 replace_file "$POLICY" /etc/selinux/system_ext_sepolicy.cil 644 /etc/selinux/system_ext_sepolicy.cil
