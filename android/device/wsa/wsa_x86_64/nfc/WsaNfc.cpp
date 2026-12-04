@@ -346,6 +346,7 @@ ndk::ScopedAStatus WsaNfc::getConfig(NfcConfig* config) {
     if (!config) return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
     *config = NfcConfig{};
     config->maxIsoDepTransceiveLength = 65535;
+    config->presenceCheckAlgorithm = PresenceCheckAlgorithm::I_BLOCK;
     return ndk::ScopedAStatus::ok();
 }
 
