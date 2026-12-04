@@ -12,6 +12,8 @@
 #include <android/log.h>
 #include <errno.h>
 #include <linux/vm_sockets.h>
+#include <poll.h>
+#include <errno.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -278,11 +280,11 @@ void WsaNfc::SendDeactivation(std::uint8_t type, std::uint8_t reason) {
 void WsaNfc::PollLoop() {
     while (!mStopPoll.load()) {
         if (mDiscoveryActive.load()) {
-            const bool wasReady = mCardReady.load();
             const bool ready = PollReaderState();
-            if (ready && !wasReady) {
+            const bool announced = mTargetAnnounced.load();
+            if (ready && !announced) {
                 if (!mTargetAnnounced.exchange(true)) SendNci(WN::Nfc::Nci::TypeADiscoveryNotification());
-            } else if (!ready && wasReady) {
+            } else if (!ready && announced) {
                 if (mTargetAnnounced.exchange(false)) SendDeactivation(0x00, 0x02); // RF link loss
             }
         }
@@ -298,6 +300,7 @@ ndk::ScopedAStatus WsaNfc::open(const std::shared_ptr<INfcClientCallback>& clien
         mCallback = clientCallback;
     }
 
+    mStopPoll = false;
     if (!StartBridge()) {
         std::lock_guard<std::mutex> lock(mStateMutex);
         mCallback.reset();
@@ -309,7 +312,6 @@ ndk::ScopedAStatus WsaNfc::open(const std::shared_ptr<INfcClientCallback>& clien
         mOpened = true;
         mPendingData.clear();
     }
-    mStopPoll = false;
     mDiscoveryActive = false;
     mTargetAnnounced = false;
     mActivated = false;
