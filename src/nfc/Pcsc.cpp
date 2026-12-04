@@ -38,6 +38,7 @@ Scan Inspect() {
     DWORD chars = SCARD_AUTOALLOCATE;
     LPWSTR names = nullptr;
     const LONG listed = SCardListReadersW(context.get(), nullptr, reinterpret_cast<LPWSTR>(&names), &chars);
+    if (listed == SCARD_E_NO_READERS_AVAILABLE) return result;
     if (listed != SCARD_S_SUCCESS) {
         result.error = listed;
         return result;
