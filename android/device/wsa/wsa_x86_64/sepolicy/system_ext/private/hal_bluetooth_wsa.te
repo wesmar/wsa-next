@@ -10,6 +10,7 @@ init_daemon_domain(hal_bluetooth_wsa)
 # Bluetooth stack over Binder). Hardware-only vendor rules (sysfs, rfkill, uhid, UART) are
 # excluded for coredomain by patches/system/sepolicy/0001-hal_bluetooth-skip-hardware-rules-for-coredomain.patch.
 hal_server_domain(hal_bluetooth_wsa, hal_bluetooth)
+hal_server_domain(hal_bluetooth_wsa, hal_nfc)
 binder_use(hal_bluetooth_wsa)
 
 # The Windows bridge connects to the HAL (vsock port "WSBT").
