@@ -11,9 +11,9 @@
 
 #include <android/log.h>
 #include <errno.h>
-#include <linux/vm_sockets.h>
 #include <poll.h>
 #include <sys/socket.h>
+#include <linux/vm_sockets.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -476,6 +476,7 @@ void WsaNfc::HandleCommand(const PacketView& packet) {
 }
 
 void WsaNfc::HandleData(const PacketView& packet) {
+    using namespace WN::Nfc::Nci;
     if (!mActivated.load() || packet.groupOrConnection != 0) return;
 
     std::vector<std::uint8_t> apdu;
