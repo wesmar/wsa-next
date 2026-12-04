@@ -107,9 +107,9 @@ bool WsaNfc::ReceiveFrameLocked(Frame& frame) {
     return frame.payload.empty() || ReceiveAll(mBridgeFd, frame.payload);
 }
 
-bool WsaNfc::ConnectBridge() {
+bool WsaNfc::StartBridge() {
     std::lock_guard<std::mutex> lock(mBridgeMutex);
-    if (mBridgeFd >= 0) return true;
+    if (mListenerFd >= 0) return true;
 
     const int fd = ::socket(AF_VSOCK, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0) {
@@ -119,43 +119,91 @@ bool WsaNfc::ConnectBridge() {
 
     sockaddr_vm address{};
     address.svm_family = AF_VSOCK;
-    address.svm_cid = VMADDR_CID_HOST;
+    address.svm_cid = VMADDR_CID_ANY;
     address.svm_port = kBridgePort;
-    if (::connect(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
-        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "connect to Windows bridge: %s", strerror(errno));
+    if (::bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0 || ::listen(fd, 1) != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "bind/listen on NFC vsock: %s", strerror(errno));
         ::close(fd);
         return false;
     }
-    mBridgeFd = fd;
 
-    const std::array<std::uint8_t, 0> empty{};
-    Frame frame;
-    constexpr std::array<std::uint8_t, 4> expectedHello{'P', 'C', 'S', 'C'};
-    if (!SendFrameLocked(Type::Hello, empty) || !ReceiveFrameLocked(frame) ||
-        frame.type != Type::Hello ||
-        !std::equal(frame.payload.begin(), frame.payload.end(), expectedHello.begin(), expectedHello.end()) ||
-        !ReceiveFrameLocked(frame) || frame.type != Type::ReaderState || frame.payload.size() < 4) {
-        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "Windows NFC bridge handshake failed");
-        ::close(mBridgeFd);
-        mBridgeFd = -1;
-        return false;
-    }
-
-    mCardReady = frame.payload[0] == 1;
-    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Windows PC/SC bridge connected; card %s",
-                        mCardReady ? "present" : "absent");
+    mListenerFd = fd;
+    mAcceptThread = std::thread(&WsaNfc::AcceptLoop, this);
+    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Listening for Windows PC/SC bridge on vsock port 0x%08X", kBridgePort);
     return true;
 }
 
-void WsaNfc::CloseBridge() {
-    std::lock_guard<std::mutex> lock(mBridgeMutex);
-    if (mBridgeFd < 0) return;
-    const std::array<std::uint8_t, 0> empty{};
-    (void)SendFrameLocked(Type::Close, empty);
-    (void)::shutdown(mBridgeFd, SHUT_RDWR);
-    ::close(mBridgeFd);
-    mBridgeFd = -1;
+void WsaNfc::DropBridgeLocked() {
+    if (mBridgeFd >= 0) {
+        (void)::shutdown(mBridgeFd, SHUT_RDWR);
+        ::close(mBridgeFd);
+        mBridgeFd = -1;
+    }
+    mCardReady = false;
 }
+
+void WsaNfc::AcceptLoop() {
+    while (!mStopPoll.load()) {
+        int listener = -1;
+        {
+            std::lock_guard<std::mutex> lock(mBridgeMutex);
+            listener = mListenerFd;
+        }
+        if (listener < 0) return;
+
+        pollfd descriptor{};
+        descriptor.fd = listener;
+        descriptor.events = POLLIN;
+        const int polled = TEMP_FAILURE_RETRY(::poll(&descriptor, 1, 250));
+        if (polled <= 0 || !(descriptor.revents & POLLIN)) continue;
+
+        const int client = ::accept4(listener, nullptr, nullptr, SOCK_CLOEXEC);
+        if (client < 0) continue;
+
+        std::lock_guard<std::mutex> lock(mBridgeMutex);
+        if (mStopPoll.load() || listener != mListenerFd) {
+            ::close(client);
+            return;
+        }
+        DropBridgeLocked();
+        mBridgeFd = client;
+
+        const std::array<std::uint8_t, 0> empty{};
+        Frame frame;
+        constexpr std::array<std::uint8_t, 4> expectedHello{'P', 'C', 'S', 'C'};
+        if (!SendFrameLocked(Type::Hello, empty) || !ReceiveFrameLocked(frame) ||
+            frame.type != Type::Hello ||
+            !std::equal(frame.payload.begin(), frame.payload.end(), expectedHello.begin(), expectedHello.end()) ||
+            !ReceiveFrameLocked(frame) || frame.type != Type::ReaderState || frame.payload.size() < 4) {
+            __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "Windows PC/SC bridge handshake failed");
+            DropBridgeLocked();
+            continue;
+        }
+
+        mCardReady = frame.payload[0] == 1;
+        __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Windows PC/SC bridge connected; card %s",
+                            mCardReady ? "present" : "absent");
+    }
+}
+
+
+void WsaNfc::StopBridge() {
+    {
+        std::lock_guard<std::mutex> lock(mBridgeMutex);
+        if (mBridgeFd >= 0) {
+            const std::array<std::uint8_t, 0> empty{};
+            (void)SendFrameLocked(Type::Close, empty);
+            DropBridgeLocked();
+        }
+        if (mListenerFd >= 0) {
+            (void)::shutdown(mListenerFd, SHUT_RDWR);
+            ::close(mListenerFd);
+            mListenerFd = -1;
+        }
+    }
+    if (mAcceptThread.joinable()) mAcceptThread.join();
+}
+
 
 bool WsaNfc::PollReaderStateLocked(bool& ready) {
     const std::array<std::uint8_t, 0> empty{};
@@ -163,6 +211,7 @@ bool WsaNfc::PollReaderStateLocked(bool& ready) {
     if (!SendFrameLocked(Type::ReaderState, empty) ||
         !ReceiveFrameLocked(frame) || frame.type != Type::ReaderState || frame.payload.size() < 4) {
         ready = false;
+        DropBridgeLocked();
         return false;
     }
     ready = frame.payload[0] == 1;
@@ -183,11 +232,16 @@ bool WsaNfc::PollReaderState() {
 bool WsaNfc::ExchangeApdu(std::span<const std::uint8_t> apdu, std::vector<std::uint8_t>& response) {
     if (apdu.size() < 4 || apdu.size() > kMaxApdu) return false;
     std::lock_guard<std::mutex> lock(mBridgeMutex);
-    if (!SendFrameLocked(Type::ApduRequest, apdu)) return false;
+    if (!SendFrameLocked(Type::ApduRequest, apdu)) {
+        DropBridgeLocked();
+        return false;
+    }
 
     Frame frame;
-    if (!ReceiveFrameLocked(frame) || frame.type != Type::ApduResponse || frame.payload.size() < 4)
+    if (!ReceiveFrameLocked(frame) || frame.type != Type::ApduResponse || frame.payload.size() < 4) {
+        DropBridgeLocked();
         return false;
+    }
     if (ReadU32(frame.payload) != 0) return false;
     response.assign(frame.payload.begin() + 4, frame.payload.end());
     return !response.empty();
@@ -244,7 +298,7 @@ ndk::ScopedAStatus WsaNfc::open(const std::shared_ptr<INfcClientCallback>& clien
         mCallback = clientCallback;
     }
 
-    if (!ConnectBridge()) {
+    if (!StartBridge()) {
         std::lock_guard<std::mutex> lock(mStateMutex);
         mCallback.reset();
         return ndk::ScopedAStatus::fromServiceSpecificError(static_cast<int>(NfcStatus::ERR_TRANSPORT));
@@ -275,7 +329,7 @@ ndk::ScopedAStatus WsaNfc::close(NfcCloseType /* type */) {
     mDiscoveryActive = false;
     mTargetAnnounced = false;
     mActivated = false;
-    CloseBridge();
+    StopBridge();
     SendEvent(NfcEvent::CLOSE_CPLT, NfcStatus::OK);
     {
         std::lock_guard<std::mutex> lock(mStateMutex);
