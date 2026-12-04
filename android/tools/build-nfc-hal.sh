@@ -54,8 +54,8 @@ tar -xzf "$WORK/nfc-aidl.tar.gz" -C "$AIDL_ROOT"
     exit 1
 }
 mapfile -t AIDL_FILES < <(find "$AIDL_API/android/hardware/nfc" -maxdepth 1 -name '*.aidl' -type f | sort)
-"$AIDL" --lang=ndk --structured --version=2 -I "$AIDL_ROOT" \
-    -o "$GEN/src" -h "$GEN/include" "${AIDL_FILES[@]}"
+"$AIDL" --lang=ndk --structured --version=2 -I "$AIDL_API" \
+    -o "$GEN/src/" -h "$GEN/include/" "${AIDL_FILES[@]}"
 mapfile -t GENERATED < <(find "$GEN/src" -name '*.cpp' -type f | sort)
 [[ ${#GENERATED[@]} -gt 0 ]] || { echo "AIDL compiler generated no C++ sources." >&2; exit 1; }
 
