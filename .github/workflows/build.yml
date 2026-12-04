@@ -56,6 +56,46 @@ jobs:
       - name: Build x64 and ARM64 NFC HAL without AOSP
         run: bash android/tools/build-nfc-hal.sh out/nfc-hal
 
+      - name: Patch Android system_ext images without AOSP
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="15.0.$(date -u +%Y%m%d).${GITHUB_RUN_NUMBER}"
+          for arch in x64 arm64; do
+            if [[ $arch == x64 ]]; then tag=components; else tag=arm64-preview; fi
+            work="out/nfc-work/$arch"
+            output="out/nfc-components/$arch"
+            mkdir -p "$work" "$output"
+
+            base="https://github.com/wesmar/wsa-next/releases/download/$tag"
+            echo "Downloading upstream $arch system_ext image ($tag)"
+            curl --fail --location --retry 3 --silent --show-error \
+              "$base/system_ext.vhdx.zst" -o "$work/system_ext.vhdx.zst"
+            zstd -q -d --long=31 -f "$work/system_ext.vhdx.zst" -o "$work/system_ext.vhdx"
+
+            bash android/tools/inject-nfc-hal.sh \
+              "$work/system_ext.vhdx" \
+              "out/nfc-hal/$arch/android.hardware.nfc-service.wsa" \
+              "$work/system_ext.nfc.vhdx"
+
+            curl --fail --location --retry 3 --silent --show-error \
+              "$base/manifest.json" -o "$work/base-manifest.json"
+            bash android/tools/package-nfc-manifest.sh \
+              "$work/base-manifest.json" "$work/system_ext.nfc.vhdx" \
+              "$output" "$version" "$arch" "$base"
+          done
+
+      - name: Upload patched Android component manifests
+        uses: actions/upload-artifact@v7
+        with:
+          name: WSA-NFC-Components
+          if-no-files-found: error
+          path: |
+            out/nfc-components/x64/manifest.json
+            out/nfc-components/x64/system_ext.vhdx.zst
+            out/nfc-components/arm64/manifest.json
+            out/nfc-components/arm64/system_ext.vhdx.zst
+
       - name: Upload Android NFC HAL binaries
         uses: actions/upload-artifact@v7
         with:
