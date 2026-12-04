@@ -72,17 +72,17 @@ inline std::vector<std::uint8_t> CoreResetResponse() {
 inline std::vector<std::uint8_t> CoreInitResponse() {
     // NCI 1.0: status, NFCC features, RF interfaces, connection/routing limits,
     // control/large-parameter limits, manufacturer ID and manufacturer data length.
-    constexpr std::array<std::uint8_t, 15> payload{
+    constexpr std::array<std::uint8_t, 18> payload{
         0x00,                         // status
         0x00, 0x00, 0x00, 0x00,       // NFCC features (no optional features)
         0x01,                         // number of supported RF interfaces
         kRfInterfaceIsoDep,           // ISO-DEP
         0x01,                         // maximum logical connections
-        0xFF, 0xFF,                   // maximum routing table size
+        0x00, 0x00,                   // no listen-mode routing table
         kMaxControlPayload,           // maximum control packet payload
         0xFF, 0xFF,                   // maximum size for large parameters
-        0x00,                         // manufacturer ID
-        0x00                          // manufacturer-specific information length
+        0x00,                         // manufacturer ID unavailable
+        0x00, 0x00, 0x00, 0x00        // manufacturer-specific information
     };
     return Control(kMessageResponse, kCoreGroup, kCoreInit, payload);
 }
@@ -96,18 +96,16 @@ inline std::vector<std::uint8_t> StatusResponse(std::uint8_t group, std::uint8_t
 inline std::vector<std::uint8_t> TypeADiscoveryNotification() {
     // Synthetic NFC-A / ISO-DEP target. UID and ATS are deliberately stable placeholders:
     // the contact-card ATR does not reveal the card's contactless UID or ATS.
-    constexpr std::array<std::uint8_t, 15> payload{
+    constexpr std::array<std::uint8_t, 13> payload{
         0x01,                         // discovery ID
         kProtocolIsoDep,              // RF protocol
         kRfTechModePollA,             // RF technology and mode
-        kRfTechModePollA,             // activation RF technology and mode
-        0xF0,                         // maximum data packet payload size
-        0x01,                         // initial credits
         0x08,                         // RF technology specific parameter length
         0x04, 0x00,                   // SENS_RES
         0x04,                         // NFCID1 length
         0x04, 0x11, 0x22, 0x33,       // synthetic NFCID1
-        0x20                          // SEL_RES: ISO-DEP capable
+        0x20,                         // SEL_RES: ISO-DEP capable
+        0x00                          // last discovery notification
     };
     return Control(kMessageNotification, kRfGroup, kRfDiscover, payload);
 }
@@ -126,7 +124,7 @@ inline std::vector<std::uint8_t> TypeAActivatedNotification() {
         0x04, 0x00,                   // SENS_RES
         0x04, 0x04, 0x11, 0x22, 0x33, // NFCID1 length and UID
         0x20,                         // SEL_RES
-        0x01,                         // data exchange mode: ISO-DEP
+        0x00,                         // data exchange RF technology and mode: NFC-A poll
         0x00,                         // TX bit rate: 106 kbit/s
         0x00,                         // RX bit rate: 106 kbit/s
         0x05,                         // activation parameter length
