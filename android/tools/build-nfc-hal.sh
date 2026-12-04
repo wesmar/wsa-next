@@ -13,6 +13,7 @@ NDK_ROOT=${ANDROID_NDK_HOME:-}
 OUT=${1:-"$ROOT/out/nfc-hal"}
 AIDL_TAG=android-15.0.0_r36
 AIDL_URL="https://android.googlesource.com/platform/hardware/interfaces/+archive/refs/tags/$AIDL_TAG/nfc/aidl.tar.gz"
+BINDER_HEADERS_URL="https://android.googlesource.com/platform/frameworks/native/+archive/refs/tags/$AIDL_TAG/libs/binder/ndk/include_platform.tar.gz"
 BUILD_TOOLS_VERSION=35.0.0
 PLATFORM_VERSION=35
 
@@ -43,9 +44,15 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT"
 AIDL_ROOT="$WORK/aidl"
 GEN="$WORK/generated"
-mkdir -p "$AIDL_ROOT" "$GEN/src" "$GEN/include"
+BINDER_HEADERS="$WORK/binder-platform"
+mkdir -p "$AIDL_ROOT" "$BINDER_HEADERS" "$GEN/src" "$GEN/include"
 
 echo "[nfc-hal] Fetching the Android 15 NFC AIDL definitions ($AIDL_TAG)"
+curl --fail --location --silent --show-error "$BINDER_HEADERS_URL" -o "$WORK/binder-platform.tar.gz"
+tar -xzf "$WORK/binder-platform.tar.gz" -C "$BINDER_HEADERS"
+BINDER_MANAGER=$(find "$BINDER_HEADERS" -path '*/android/binder_manager.h' -print -quit)
+[[ -n $BINDER_MANAGER ]] || { echo "Android binder platform headers are missing." >&2; exit 1; }
+BINDER_INCLUDE=${BINDER_MANAGER%/android/binder_manager.h}
 curl --fail --location --silent --show-error "$AIDL_URL" -o "$WORK/nfc-aidl.tar.gz"
 tar -xzf "$WORK/nfc-aidl.tar.gz" -C "$AIDL_ROOT"
 AIDL_INFC=$(find "$AIDL_ROOT" -path '*/aidl_api/android.hardware.nfc/current/android/hardware/nfc/INfc.aidl' -print -quit)
@@ -102,6 +109,7 @@ build_one() {
         -I "$GEN/include" \
         -I "$PLATFORM/optional/libbinder_ndk_cpp" \
         -I "$PLATFORM/optional/libbinder_ndk_cpp/include" \
+        -I "$BINDER_INCLUDE" \
         -I "$ROOT/android/device/wsa/wsa_x86_64/nfc" \
         "${GENERATED[@]}" \
         "$ROOT/android/device/wsa/wsa_x86_64/nfc/WsaNfc.cpp" \
