@@ -58,8 +58,8 @@ replace_file "$NFC_DIR/android.hardware.nfc-service.wsa.xml" /etc/vintf/manifest
 # hal_bluetooth_wsa_exec because that existing WSA host-bridge domain already has AF_VSOCK listen/
 # accept permissions; the policy fragment below also grants it the NFC HAL server attributes.
 dump_file /etc/selinux/system_ext_file_contexts "$FILE_CONTEXTS"
-if ! grep -Fq '/system_ext/bin/hw/android\\.hardware\\.nfc-service\\.wsa' "$FILE_CONTEXTS"; then
-    printf '%s\n' '/system_ext/bin/hw/android\\.hardware\\.nfc-service\\.wsa    u:object_r:hal_bluetooth_wsa_exec:s0' >> "$FILE_CONTEXTS"
+if ! grep -Fq '/system_ext/bin/hw/android\.hardware\.nfc-service\.wsa' "$FILE_CONTEXTS"; then
+    printf '%s\n' '/system_ext/bin/hw/android\.hardware\.nfc-service\.wsa    u:object_r:hal_bluetooth_wsa_exec:s0' >> "$FILE_CONTEXTS"
 fi
 replace_file "$FILE_CONTEXTS" /etc/selinux/system_ext_file_contexts 644
 
