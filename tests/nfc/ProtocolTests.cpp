@@ -148,7 +148,8 @@ void NciInitializationPackets() {
     CHECK(init.size() == 18);
     CHECK(init[0] == 0x40 && init[1] == kCoreInit && init[2] == 15);
     CHECK(init[3] == 0x00);
-    CHECK(init[8] == kRfInterfaceIsoDep);
+    CHECK(init[8] == 0x01);
+    CHECK(init[9] == kRfInterfaceIsoDep);
     CHECK(init.back() == 0x00);
 }
 
@@ -161,7 +162,7 @@ void NciDiscoveryPackets() {
     CHECK(discover[2] == 15);
     CHECK(discover[3] == 0x01);
     CHECK(discover[4] == kProtocolIsoDep);
-    CHECK(discover[10] == 0x08);
+    CHECK(discover[9] == 0x08);
 
     const auto activated = TypeAActivatedNotification();
     CHECK(activated.size() == 27);
