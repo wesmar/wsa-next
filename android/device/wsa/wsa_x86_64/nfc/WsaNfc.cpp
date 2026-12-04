@@ -32,7 +32,7 @@ using WN::Nfc::Wire::Frame;
 using WN::Nfc::Wire::Type;
 
 constexpr std::uint32_t kBridgePort = 0x57534E46;  // "WSNF"
-constexpr std::size_t kMaxApdu = 1024 * 1024;
+constexpr std::size_t kMaxApdu = 65535;
 constexpr std::uint8_t kCoreSetConfig = 0x02;
 constexpr std::uint8_t kCoreGetConfig = 0x03;
 constexpr std::uint8_t kCoreConnCredits = 0x06;
