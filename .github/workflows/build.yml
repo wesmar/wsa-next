@@ -42,7 +42,7 @@ jobs:
       - name: Install Android NDK and AIDL compiler
         uses: android-actions/setup-android@v3
         with:
-          packages: 'build-tools;35.0.0,platforms;android-35,ndk;27.2.12479018'
+          packages: |\n            build-tools;35.0.0\n            platforms;android-35\n            ndk;27.2.12479018
 
       - name: Build x64 and ARM64 NFC HAL without AOSP
         run: bash android/tools/build-nfc-hal.sh out/nfc-hal
