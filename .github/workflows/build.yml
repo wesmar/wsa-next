@@ -39,13 +39,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y qemu-utils e2fsprogs zstd
 
-      - name: Install Android NDK and AIDL compiler
+      - name: Set up Java for Android SDK tools
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: |
-            build-tools;35.0.0
-            platforms;android-35
-            ndk;27.2.12479018
+          packages: ''
+
+      - name: Install Android NDK and AIDL compiler
+        run: sdkmanager "build-tools;35.0.0" "platforms;android-35" "ndk;27.2.12479018"
 
       - name: Build x64 and ARM64 NFC HAL without AOSP
         run: bash android/tools/build-nfc-hal.sh out/nfc-hal
