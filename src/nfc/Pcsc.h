@@ -3,6 +3,7 @@
 #pragma once
 
 #include <Windows.h>
+#include <winscard.h>
 #include <cstdint>
 #include <string>
 #include <vector>
