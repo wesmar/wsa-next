@@ -1,6 +1,7 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 // Portable NFC wire-protocol tests. No reader, card, Android image or network is required.
 #include "nfc/Protocol.h"
+#include "nfc/Nci.h"
 
 #include <cstdint>
 #include <iostream>
@@ -114,6 +115,73 @@ void RejectInvalidEncode() {
     }
     CHECK(rejected);
 }
+
+void NciCommandParsing() {
+    using namespace WN::Nfc::Nci;
+    const std::vector<std::uint8_t> command{0x21, 0x03, 0x01, 0x00};
+    PacketView packet;
+    CHECK(Parse(command, packet));
+    CHECK(packet.messageType == kMessageCommand);
+    CHECK(packet.groupOrConnection == kRfGroup);
+    CHECK(packet.opcode == kRfDiscover);
+    CHECK(packet.payload.size() == 1 && packet.payload[0] == 0x00);
+
+    const std::vector<std::uint8_t> data{0x10, 0x00, 0x02, 0xAA, 0xBB};
+    CHECK(Parse(data, packet));
+    CHECK(packet.messageType == kMessageData);
+    CHECK(packet.moreFragments);
+    CHECK(packet.groupOrConnection == 0);
+    CHECK(packet.payload.size() == 2);
+
+    const std::vector<std::uint8_t> truncated{0x21, 0x03, 0x02, 0x00};
+    CHECK(!Parse(truncated, packet));
+    const std::vector<std::uint8_t> response{0x41, 0x03, 0x01, 0x00};
+    CHECK(!Parse(response, packet)); // The HAL accepts host commands and data only.
+}
+
+void NciInitializationPackets() {
+    using namespace WN::Nfc::Nci;
+    const std::vector<std::uint8_t> reset{0x40, 0x00, 0x03, 0x00, 0x10, 0x00};
+    CHECK(CoreResetResponse() == reset);
+
+    const auto init = CoreInitResponse();
+    CHECK(init.size() == 18);
+    CHECK(init[0] == 0x40 && init[1] == kCoreInit && init[2] == 15);
+    CHECK(init[3] == 0x00);
+    CHECK(init[8] == kRfInterfaceIsoDep);
+    CHECK(init.back() == 0x00);
+}
+
+void NciDiscoveryPackets() {
+    using namespace WN::Nfc::Nci;
+    const auto discover = TypeADiscoveryNotification();
+    CHECK(discover.size() == 18);
+    CHECK(discover[0] == (kMessageNotification | kRfGroup));
+    CHECK(discover[1] == kRfDiscover);
+    CHECK(discover[2] == 15);
+    CHECK(discover[3] == 0x01);
+    CHECK(discover[4] == kProtocolIsoDep);
+    CHECK(discover[10] == 0x08);
+
+    const auto activated = TypeAActivatedNotification();
+    CHECK(activated.size() == 27);
+    CHECK(activated[0] == (kMessageNotification | kRfGroup));
+    CHECK(activated[1] == kRfIntfActivated);
+    CHECK(activated[2] == 24);
+    CHECK(activated[4] == kRfInterfaceIsoDep);
+    CHECK(activated[5] == kProtocolIsoDep);
+    CHECK(activated[22] == 0x05); // ATS length
+}
+
+void NciDataPackets() {
+    using namespace WN::Nfc::Nci;
+    const std::vector<std::uint8_t> payload{0x90, 0x00, 0xA5};
+    const std::vector<std::uint8_t> expected{0x10, 0x00, 0x03, 0x90, 0x00, 0xA5};
+    CHECK(DataPacket(payload, 0, true) == expected);
+    CHECK(DataPacket(payload, 1, false)[0] == 0x01);
+    CHECK(DataPacket(std::vector<std::uint8_t>(256), 0).empty());
+}
+
 }  // namespace
 
 int main() {
@@ -123,6 +191,10 @@ int main() {
     MaximumPayload();
     RejectInvalidFrames();
     RejectInvalidEncode();
+    NciCommandParsing();
+    NciInitializationPackets();
+    NciDiscoveryPackets();
+    NciDataPackets();
     if (failures) {
         std::cerr << failures << " NFC protocol test(s) failed\n";
         return 1;
