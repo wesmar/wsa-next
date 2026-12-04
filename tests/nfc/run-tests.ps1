@@ -11,7 +11,8 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $out = Join-Path $env:RUNNER_TEMP 'wsa-nfc-protocol-tests.exe'
 $source = Join-Path $PSScriptRoot 'ProtocolTests.cpp'
 $include = Join-Path $root 'src'
+$nfcInclude = Join-Path $root 'android\device\wsa\wsa_x86_64'
 $command = 'call "' + $devcmd + '" -no_logo -arch=x64 && cl.exe /nologo /std:c++20 /EHsc /W4 /WX /I"' +
-    $include + '" "' + $source + '" /Fe:"' + $out + '" && "' + $out + '"'
+    $include + '" /I"' + $nfcInclude + '" "' + $source + '" /Fe:"' + $out + '" && "' + $out + '"'
 & cmd.exe /d /s /c $command
 if ($LASTEXITCODE -ne 0) { throw "NFC protocol tests failed ($LASTEXITCODE)." }
