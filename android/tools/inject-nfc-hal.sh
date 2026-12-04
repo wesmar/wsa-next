@@ -54,10 +54,11 @@ EOF
 log "Converting system_ext VHDX to a writable ext4 image"
 qemu-img convert -q -f vhdx -O raw "$INPUT" "$RAW"
 
-# Install the service, init definition and VINTF declaration.
+# Install the service, init definition, VINTF declaration and Android's NFC feature declaration.
 replace_file "$BINARY" /bin/hw/android.hardware.nfc-service.wsa 755 /bin/hw/android.hardware.bluetooth-service.wsa
 replace_file "$NFC_DIR/android.hardware.nfc-service.wsa.rc" /etc/init/android.hardware.nfc-service.wsa.rc 644 /etc/init/android.hardware.bluetooth-service.wsa.rc
 replace_file "$NFC_DIR/android.hardware.nfc-service.wsa.xml" /etc/vintf/manifest/android.hardware.nfc-service.wsa.xml 644 /etc/vintf/manifest/android.hardware.bluetooth-service.wsa.xml
+replace_file "$NFC_DIR/android.hardware.nfc.xml" /etc/permissions/android.hardware.nfc.xml 644 /etc/permissions/android.hardware.fingerprint.xml
 
 # Extend the runtime file-context database. replace_file preserves each file's SELinux xattr;
 # the executable reuses hal_bluetooth_wsa_exec, whose domain already has AF_VSOCK listen/accept.
