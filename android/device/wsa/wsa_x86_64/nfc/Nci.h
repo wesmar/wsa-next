@@ -115,7 +115,7 @@ inline std::vector<std::uint8_t> TypeADiscoveryNotification() {
 inline std::vector<std::uint8_t> TypeAActivatedNotification() {
     // NFC-A ISO-DEP activation with a synthetic ATS (TL=5, T0=0x75, TA=0x77,
     // TB=0x81, TC=0x02). The actual APDU exchange is forwarded to Windows PC/SC.
-    constexpr std::array<std::uint8_t, 23> payload{
+    constexpr std::array<std::uint8_t, 24> payload{
         0x01,                         // discovery ID
         kRfInterfaceIsoDep,           // RF interface
         kProtocolIsoDep,              // RF protocol
