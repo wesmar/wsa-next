@@ -13,7 +13,6 @@
 #include <errno.h>
 #include <linux/vm_sockets.h>
 #include <poll.h>
-#include <errno.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -56,13 +55,6 @@ bool ReceiveAll(int fd, std::span<std::uint8_t> bytes) {
         received += static_cast<std::size_t>(count);
     }
     return true;
-}
-
-void AppendU32(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
-    bytes.push_back(static_cast<std::uint8_t>(value >> 24));
-    bytes.push_back(static_cast<std::uint8_t>(value >> 16));
-    bytes.push_back(static_cast<std::uint8_t>(value >> 8));
-    bytes.push_back(static_cast<std::uint8_t>(value));
 }
 
 std::uint32_t ReadU32(std::span<const std::uint8_t> bytes) {
