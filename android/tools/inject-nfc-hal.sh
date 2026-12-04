@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# WSA-Next © 2026 Marek Wesołowski
+# Inject the standalone NFC HAL into an existing Android 15 system_ext VHDX.
+# This avoids rebuilding AOSP: only the small system_ext image is edited.
+#
+# Usage: inject-nfc-hal.sh <system_ext.vhdx> <android.hardware.nfc-service.wsa> <output.vhdx>
+set -euo pipefail
+
+INPUT=${1:?system_ext.vhdx input is required}
+BINARY=${2:?built NFC HAL binary is required}
+OUTPUT=${3:?output VHDX is required}
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+NFC_DIR="$ROOT/android/device/wsa/wsa_x86_64/nfc"
+
+[[ -f $INPUT ]] || { echo "Missing system_ext image: $INPUT" >&2; exit 2; }
+[[ -f $BINARY ]] || { echo "Missing NFC HAL binary: $BINARY" >&2; exit 2; }
+for tool in qemu-img debugfs e2fsck; do
+    command -v "$tool" >/dev/null || { echo "$tool is required." >&2; exit 2; }
+done
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+RAW="$WORK/system_ext.raw"
+LABEL="$WORK/selinux-label"
+FILE_CONTEXTS="$WORK/system_ext_file_contexts"
+SERVICE_CONTEXTS="$WORK/system_ext_service_contexts"
+POLICY="$WORK/system_ext_sepolicy.cil"
+
+log() { printf '[nfc-image] %s\n' "$*" >&2; }
+dump_file() {
+    local image_path=$1 output=$2
+    if debugfs -R "stat $image_path" "$RAW" 2>/dev/null | grep -q '^Inode:'; then
+        debugfs -R "dump $image_path $output" "$RAW" >/dev/null 2>&1
+    else
+        : > "$output"
+    fi
+}
+replace_file() {
+    local source=$1 image_path=$2 mode=$3
+    debugfs -w -R "rm $image_path" "$RAW" >/dev/null 2>&1 || true
+    debugfs -w -R "write $source $image_path" "$RAW" >/dev/null
+    debugfs -w -f - "$RAW" >/dev/null 2>&1 <<EOF
+sif $image_path mode 0100$mode
+sif $image_path uid 0
+sif $image_path gid 0
+EOF
+}
+
+log "Converting system_ext VHDX to a writable ext4 image"
+qemu-img convert -q -f vhdx -O raw "$INPUT" "$RAW"
+
+# Install the service, init definition and VINTF declaration.
+replace_file "$BINARY" /bin/hw/android.hardware.nfc-service.wsa 755
+replace_file "$NFC_DIR/android.hardware.nfc-service.wsa.rc" /etc/init/android.hardware.nfc-service.wsa.rc 644
+replace_file "$NFC_DIR/android.hardware.nfc-service.wsa.xml" /etc/vintf/manifest/android.hardware.nfc-service.wsa.xml 644
+
+# Extend the runtime file-context database and set the executable's xattr. The executable reuses
+# hal_bluetooth_wsa_exec because that existing WSA host-bridge domain already has AF_VSOCK listen/
+# accept permissions; the policy fragment below also grants it the NFC HAL server attributes.
+dump_file /etc/selinux/system_ext_file_contexts "$FILE_CONTEXTS"
+if ! grep -Fq '/system_ext/bin/hw/android\\.hardware\\.nfc-service\\.wsa' "$FILE_CONTEXTS"; then
+    printf '%s\n' '/system_ext/bin/hw/android\\.hardware\\.nfc-service\\.wsa    u:object_r:hal_bluetooth_wsa_exec:s0' >> "$FILE_CONTEXTS"
+fi
+replace_file "$FILE_CONTEXTS" /etc/selinux/system_ext_file_contexts 644
+
+dump_file /etc/selinux/system_ext_service_contexts "$SERVICE_CONTEXTS"
+if ! grep -Fq 'android.hardware.nfc.INfc/default' "$SERVICE_CONTEXTS"; then
+    printf '%s\n' 'android.hardware.nfc.INfc/default    u:object_r:hal_nfc_service:s0' >> "$SERVICE_CONTEXTS"
+fi
+replace_file "$SERVICE_CONTEXTS" /etc/selinux/system_ext_service_contexts 644
+
+# Reuse the platform's existing hal_nfc and hal_nfc_server attributes instead of rebuilding the
+# Android SELinux policy from source. init notices the changed CIL hash and compiles the policy
+# fragments on boot. These are the CIL equivalents of:
+#   hal_server_domain(hal_bluetooth_wsa, hal_nfc)
+dump_file /etc/selinux/system_ext_sepolicy.cil "$POLICY"
+grep -q '(typeattributeset hal_nfc (' "$POLICY" || {
+    printf '%s\n' '(typeattributeset hal_nfc (hal_bluetooth_wsa))' >> "$POLICY"
+}
+grep -q '(typeattributeset hal_nfc_server (' "$POLICY" || {
+    printf '%s\n' '(typeattributeset hal_nfc_server (hal_bluetooth_wsa))' >> "$POLICY"
+}
+replace_file "$POLICY" /etc/selinux/system_ext_sepolicy.cil 644
+
+printf '%s' 'u:object_r:hal_bluetooth_wsa_exec:s0' > "$LABEL"
+debugfs -w -R "ea_set -f $LABEL /bin/hw/android.hardware.nfc-service.wsa security.selinux" "$RAW" >/dev/null 2>&1
+
+log "Checking the modified ext4 filesystem"
+e2fsck -fn "$RAW" >/dev/null
+
+mkdir -p "$(dirname "$OUTPUT")"
+log "Writing dynamic VHDX: $OUTPUT"
+qemu-img convert -q -f raw -O vhdx -o subformat=dynamic "$RAW" "$OUTPUT"
+log "NFC HAL injected; no AOSP build was performed"
