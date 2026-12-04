@@ -3,6 +3,7 @@
 
 #include <winscard.h>
 #include <cwchar>
+#include <utility>
 #include <vector>
 
 #pragma comment(lib, "Winscard.lib")
