@@ -62,7 +62,8 @@ void AppendU32(std::vector<std::uint8_t>& out, std::uint32_t value) {
 std::vector<std::uint8_t> ReaderState(const Connection* connection, LONG error) {
     std::vector<std::uint8_t> payload;
     payload.reserve(4 + SCARD_ATR_LENGTH);
-    const bool absent = !connection && (error == SCARD_E_NO_SMARTCARD || error == SCARD_E_NO_READERS_AVAILABLE);\n    payload.push_back(connection ? kReaderReady : (absent ? kReaderAbsent : kReaderError));
+    const bool absent = !connection && IsCardAbsentError(error);
+    payload.push_back(connection ? kReaderReady : (absent ? kReaderAbsent : kReaderError));
     payload.push_back(connection && connection->protocol() == SCARD_PROTOCOL_T1 ? 2 :
                        connection && connection->protocol() == SCARD_PROTOCOL_T0 ? 1 : 0);
     const auto& atr = connection ? connection->atr() : std::vector<std::uint8_t>{};
