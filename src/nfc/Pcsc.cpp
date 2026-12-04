@@ -10,6 +10,24 @@
 namespace WN::Nfc {
 namespace {
 
+constexpr DWORD kMaxResponseBytes = 65538;
+
+std::vector<std::uint8_t> ReadAtr(SCARDHANDLE card, LONG& error, DWORD& protocol) {
+    DWORD state = 0;
+    wchar_t readerName[256]{};
+    DWORD readerNameChars = static_cast<DWORD>(std::size(readerName));
+    DWORD atrBytes = SCARD_ATR_LENGTH;
+    std::vector<std::uint8_t> atr(SCARD_ATR_LENGTH);
+    error = SCardStatusW(card, readerName, &readerNameChars, &state, &protocol, atr.data(), &atrBytes);
+    if (error != SCARD_S_SUCCESS) return {};
+    if (atrBytes > atr.size()) {
+        error = SCARD_E_INVALID_VALUE;
+        return {};
+    }
+    atr.resize(atrBytes);
+    return atr;
+}
+
 class Context {
 public:
     Context() { m_error = SCardEstablishContext(SCARD_SCOPE_USER, nullptr, nullptr, &m_handle); }
@@ -26,6 +44,70 @@ private:
 };
 
 }  // namespace
+
+Connection::Connection(SCARDCONTEXT context, SCARDHANDLE card, std::wstring reader, DWORD protocol,
+                       std::vector<std::uint8_t> atr)
+    : m_context(context), m_card(card), m_reader(std::move(reader)), m_protocol(protocol), m_atr(std::move(atr)) {}
+
+Connection::~Connection() {
+    if (m_card) SCardDisconnect(m_card, SCARD_LEAVE_CARD);
+    if (m_context) SCardReleaseContext(m_context);
+}
+
+std::unique_ptr<Connection> Connection::Open(std::wstring_view reader, LONG& error) {
+    SCARDCONTEXT context = 0;
+    error = SCardEstablishContext(SCARD_SCOPE_USER, nullptr, nullptr, &context);
+    if (error != SCARD_S_SUCCESS) return {};
+
+    SCARDHANDLE card = 0;
+    DWORD protocol = 0;
+    const std::wstring name(reader);
+    error = SCardConnectW(context, name.c_str(), SCARD_SHARE_SHARED,
+                          SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, &card, &protocol);
+    if (error != SCARD_S_SUCCESS) {
+        SCardReleaseContext(context);
+        return {};
+    }
+
+    auto atr = ReadAtr(card, error, protocol);
+    if (error != SCARD_S_SUCCESS) {
+        SCardDisconnect(card, SCARD_LEAVE_CARD);
+        SCardReleaseContext(context);
+        return {};
+    }
+    return std::unique_ptr<Connection>(new Connection(context, card, name, protocol, std::move(atr)));
+}
+
+TransmitResult Connection::Exchange(std::span<const std::uint8_t> apdu) {
+    TransmitResult result;
+    if (!m_card || apdu.size() < 4 || apdu.size() > kMaxPayload) {
+        result.error = SCARD_E_INVALID_PARAMETER;
+        return result;
+    }
+
+    const SCARD_IO_REQUEST* pci = m_protocol == SCARD_PROTOCOL_T0 ? SCARD_PCI_T0 :
+                                  m_protocol == SCARD_PROTOCOL_T1 ? SCARD_PCI_T1 : nullptr;
+    if (!pci) {
+        result.error = SCARD_E_PROTO_MISMATCH;
+        return result;
+    }
+
+    result.response.resize(kMaxResponseBytes);
+    DWORD received = static_cast<DWORD>(result.response.size());
+    result.error = SCardTransmit(m_card, pci, apdu.data(), static_cast<DWORD>(apdu.size()),
+                                 nullptr, result.response.data(), &received);
+    if (result.error == SCARD_S_SUCCESS) {
+        if (received > result.response.size()) {
+            result.error = SCARD_E_INVALID_VALUE;
+            result.response.clear();
+        } else {
+            result.response.resize(received);
+        }
+    } else {
+        result.response.clear();
+    }
+    return result;
+}
 
 Scan Inspect() {
     Scan result;
