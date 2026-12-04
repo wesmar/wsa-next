@@ -12,7 +12,7 @@ SDK_ROOT=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 NDK_ROOT=${ANDROID_NDK_HOME:-}
 OUT=${1:-"$ROOT/out/nfc-hal"}
 AIDL_TAG=android-15.0.0_r36
-AIDL_URL="https://android.googlesource.com/platform/hardware/interfaces/+archive/refs/tags/$AIDL_TAG/nfc.tar.gz"
+AIDL_URL="https://android.googlesource.com/platform/hardware/interfaces/+archive/refs/tags/$AIDL_TAG/nfc/aidl.tar.gz"
 BUILD_TOOLS_VERSION=35.0.0
 PLATFORM_VERSION=35
 
@@ -42,17 +42,19 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT"
 AIDL_ROOT="$WORK/aidl"
-AIDL_API="$AIDL_ROOT/aidl_api/android.hardware.nfc/2"
 GEN="$WORK/generated"
 mkdir -p "$AIDL_ROOT" "$GEN/src" "$GEN/include"
 
 echo "[nfc-hal] Fetching the pinned Android 15 NFC AIDL definitions ($AIDL_TAG)"
 curl --fail --location --silent --show-error "$AIDL_URL" -o "$WORK/nfc-aidl.tar.gz"
 tar -xzf "$WORK/nfc-aidl.tar.gz" -C "$AIDL_ROOT"
-[[ -f $AIDL_API/android/hardware/nfc/INfc.aidl ]] || {
-    echo "The Android NFC AIDL archive has an unexpected layout." >&2
+AIDL_INFC=$(find "$AIDL_ROOT" -path '*/aidl_api/android.hardware.nfc/2/android/hardware/nfc/INfc.aidl' -print -quit)
+[[ -n $AIDL_INFC ]] || {
+    echo "The Android NFC AIDL V2 snapshot was not found in the archive." >&2
+    tar -tzf "$WORK/nfc-aidl.tar.gz" | grep -E 'INfc\\.aidl$|aidl_api' | head -40 >&2 || true
     exit 1
 }
+AIDL_API=${AIDL_INFC%/android/hardware/nfc/INfc.aidl}
 mapfile -t AIDL_FILES < <(find "$AIDL_API/android/hardware/nfc" -maxdepth 1 -name '*.aidl' -type f | sort)
 "$AIDL" --lang=ndk --structured --version=2 -I "$AIDL_API" \
     -o "$GEN/src/" -h "$GEN/include/" "${AIDL_FILES[@]}"
