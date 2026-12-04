@@ -30,7 +30,10 @@ combine several frames in one read.
 | Error | 5 | Either | Reserved for protocol-level errors |
 | Close | 6 | Either | Empty |
 
-Reader state values: 0 = no card, 1 = connected, 2 = PC/SC error.
+Reader state values: 0 = no card/reader currently enumerated, 1 = connected, 2 = PC/SC error.
 Protocol values: 0 = unavailable, 1 = T=0, 2 = T=1.
 
 The Android HAL should send an empty `ReaderState` request periodically while RF discovery is active (a 250–500 ms interval is a reasonable starting point). Every request causes the Windows endpoint to re-inspect PC/SC reader/card presence and refresh the ATR/protocol snapshot. A transition from state 0 to state 1 starts synthetic NFC target discovery; state 1 to state 0 deactivates the target. State 2 is a genuine PC/SC service/reader error, not an empty reader. This is read-only polling: it does not issue an APDU.\n\nThe bridge never sends an APDU on its own. It transmits only an explicit `ApduRequest` received from the Android side. PC/SC connections use shared mode and disconnect with `SCARD_LEAVE_CARD`.
+
+
+Some USB readers are exposed by Windows only while a card is physically inserted. The host therefore treats `SCARD_E_NO_READERS_AVAILABLE`, `SCARD_E_NO_SMARTCARD`, `SCARD_E_READER_UNAVAILABLE`, and `SCARD_W_REMOVED_CARD` as the normal absent-target state. A reader that vanishes between enumeration and connection is also treated as absent. The next poll enumerates again, so reinsertion can create a new target without restarting the bridge.
