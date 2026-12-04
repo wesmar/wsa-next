@@ -126,6 +126,10 @@ jobs:
         shell: pwsh
         run: ./build.ps1 -Configuration Release -Platform ${{ matrix.platform }}
 
+      - name: Package MSI and portable ZIP
+        shell: pwsh
+        run: ./build_msi.ps1 -AllowUnsigned -Platform ${{ matrix.platform }}
+
       - name: Upload build
         uses: actions/upload-artifact@v7
         with:
@@ -133,5 +137,7 @@ jobs:
           if-no-files-found: error
           path: |
             ${{ matrix.output_dir }}/WSA-Next.exe
+            ${{ matrix.output_dir }}/WSA-Next*.msi
+            ${{ matrix.output_dir }}/WSA-Next*.zip
             ${{ matrix.output_dir }}/build-receipt.json
             ${{ matrix.output_dir }}/language/*.lng
