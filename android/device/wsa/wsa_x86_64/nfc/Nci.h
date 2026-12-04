@@ -28,6 +28,7 @@ inline constexpr std::uint8_t kProtocolIsoDep = 0x04;
 inline constexpr std::uint8_t kRfInterfaceIsoDep = 0x02;
 inline constexpr std::uint8_t kRfTechModePollA = 0x00;
 inline constexpr std::uint8_t kMaxControlPayload = 0xFF;
+inline constexpr std::uint8_t kMaxDataPacketPayload = 0xF0;
 
 struct PacketView {
     std::uint8_t messageType{};
@@ -118,7 +119,7 @@ inline std::vector<std::uint8_t> TypeAActivatedNotification() {
         kRfInterfaceIsoDep,           // RF interface
         kProtocolIsoDep,              // RF protocol
         kRfTechModePollA,             // activation RF technology and mode
-        0xF0,                         // max data packet payload
+        kMaxDataPacketPayload,        // max data packet payload
         0x01,                         // initial credits
         0x08,                         // RF technology specific parameter length
         0x04, 0x00,                   // SENS_RES
