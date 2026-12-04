@@ -27,6 +27,15 @@ constexpr std::uint8_t kReaderAbsent = 0;
 constexpr std::uint8_t kReaderReady = 1;
 constexpr std::uint8_t kReaderError = 2;
 
+// A card-dependent reader may disappear from the PC/SC reader list when the
+// card is removed. These are normal discovery transitions, not service faults.
+bool IsCardAbsentError(LONG error) {
+    return error == SCARD_E_NO_SMARTCARD ||
+           error == SCARD_E_NO_READERS_AVAILABLE ||
+           error == SCARD_E_READER_UNAVAILABLE ||
+           error == SCARD_W_REMOVED_CARD;
+}
+
 bool SendAll(SOCKET socket, std::span<const std::uint8_t> bytes) {
     std::size_t sent = 0;
     while (sent < bytes.size()) {
@@ -97,6 +106,9 @@ void RefreshCard(std::unique_ptr<Connection>& card, LONG& error) {
     card.reset();
     card = Connection::Open(present->name, error);
     if (!card && error == SCARD_S_SUCCESS) error = SCARD_E_NO_SMARTCARD;
+    // The device can vanish between SCardListReaders and SCardConnect.
+    // Normalize that race to an ordinary absent-card state.
+    if (!card && IsCardAbsentError(error)) error = SCARD_E_NO_SMARTCARD;
 }
 
 void ServeSession(std::uintptr_t handle, std::stop_token stop) {
