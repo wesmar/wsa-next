@@ -11,11 +11,12 @@ namespace WN::Nfc {
 namespace {
 
 constexpr DWORD kMaxResponseBytes = 65538;
+constexpr std::size_t kMaxApduBytes = 0xFFFF;
 
 std::vector<std::uint8_t> ReadAtr(SCARDHANDLE card, LONG& error, DWORD& protocol) {
     DWORD state = 0;
     wchar_t readerName[256]{};
-    DWORD readerNameChars = static_cast<DWORD>(std::size(readerName));
+    DWORD readerNameChars = static_cast<DWORD>(sizeof(readerName) / sizeof(readerName[0]));
     DWORD atrBytes = SCARD_ATR_LENGTH;
     std::vector<std::uint8_t> atr(SCARD_ATR_LENGTH);
     error = SCardStatusW(card, readerName, &readerNameChars, &state, &protocol, atr.data(), &atrBytes);
@@ -80,7 +81,7 @@ std::unique_ptr<Connection> Connection::Open(std::wstring_view reader, LONG& err
 
 TransmitResult Connection::Exchange(std::span<const std::uint8_t> apdu) {
     TransmitResult result;
-    if (!m_card || apdu.size() < 4 || apdu.size() > kMaxPayload) {
+    if (!m_card || apdu.size() < 4 || apdu.size() > kMaxApduBytes) {
         result.error = SCARD_E_INVALID_PARAMETER;
         return result;
     }
