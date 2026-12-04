@@ -184,6 +184,12 @@ void NciDataPackets() {
     const std::vector<std::uint8_t> expected{0x10, 0x00, 0x03, 0x90, 0x00, 0xA5};
     CHECK(DataPacket(payload, 0, true) == expected);
     CHECK(DataPacket(payload, 1, false)[0] == 0x01);
+    const std::vector<std::uint8_t> empty;
+    const std::vector<std::uint8_t> emptyPresenceCheck{0x00, 0x00, 0x00};
+    CHECK(DataPacket(empty, 0) == emptyPresenceCheck);
+    PacketView packet;
+    CHECK(Parse(emptyPresenceCheck, packet));
+    CHECK(packet.messageType == kMessageData && packet.payload.empty());
     CHECK(DataPacket(std::vector<std::uint8_t>(256), 0).empty());
 }
 
