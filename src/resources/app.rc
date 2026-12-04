@@ -31,7 +31,7 @@ BEGIN
             VALUE "LegalCopyright", "© 2026 Marek Wesołowski - wesmar"
             VALUE "OriginalFilename", "WSA-Next.exe"
             VALUE "ProductName", "WSA-Next"
-            VALUE "ProductVersion", "0.2.2.0"
+            VALUE "ProductVersion", "0.2.3.0"
             VALUE "Comments", "https://github.com/MadxXx2003/wsa-next"
         END
     END
