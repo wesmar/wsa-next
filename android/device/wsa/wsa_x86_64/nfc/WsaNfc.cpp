@@ -80,7 +80,7 @@ std::vector<std::uint8_t> NciDeactivation(std::uint8_t type, std::uint8_t reason
 }  // namespace
 
 WsaNfc::~WsaNfc() {
-    if (mOpened) (void)close(NfcCloseType::DISABLE);
+    (void)close(NfcCloseType::DISABLE);
 }
 
 bool WsaNfc::SendFrameLocked(Type type, std::span<const std::uint8_t> payload) {
@@ -172,7 +172,10 @@ bool WsaNfc::PollReaderStateLocked(bool& ready) {
 bool WsaNfc::PollReaderState() {
     std::lock_guard<std::mutex> lock(mBridgeMutex);
     bool ready = false;
-    if (!PollReaderStateLocked(ready)) return false;
+    if (!PollReaderStateLocked(ready)) {
+        mCardReady = false;
+        return false;
+    }
     mCardReady = ready;
     return ready;
 }
