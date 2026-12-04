@@ -14,7 +14,7 @@ NFC_DIR="$ROOT/android/device/wsa/wsa_x86_64/nfc"
 
 [[ -f $INPUT ]] || { echo "Missing system_ext image: $INPUT" >&2; exit 2; }
 [[ -f $BINARY ]] || { echo "Missing NFC HAL binary: $BINARY" >&2; exit 2; }
-for tool in qemu-img debugfs e2fsck; do
+for tool in qemu-img debugfs e2fsck python3; do
     command -v "$tool" >/dev/null || { echo "$tool is required." >&2; exit 2; }
 done
 
@@ -59,9 +59,8 @@ replace_file "$BINARY" /bin/hw/android.hardware.nfc-service.wsa 755 /bin/hw/andr
 replace_file "$NFC_DIR/android.hardware.nfc-service.wsa.rc" /etc/init/android.hardware.nfc-service.wsa.rc 644 /etc/init/android.hardware.bluetooth-service.wsa.rc
 replace_file "$NFC_DIR/android.hardware.nfc-service.wsa.xml" /etc/vintf/manifest/android.hardware.nfc-service.wsa.xml 644 /etc/vintf/manifest/android.hardware.bluetooth-service.wsa.xml
 
-# Extend the runtime file-context database and set the executable's xattr. The executable reuses
-# hal_bluetooth_wsa_exec because that existing WSA host-bridge domain already has AF_VSOCK listen/
-# accept permissions; the policy fragment below also grants it the NFC HAL server attributes.
+# Extend the runtime file-context database. replace_file preserves each file's SELinux xattr;
+# the executable reuses hal_bluetooth_wsa_exec, whose domain already has AF_VSOCK listen/accept.
 dump_file /etc/selinux/system_ext_file_contexts "$FILE_CONTEXTS"
 if ! grep -Fq '/system_ext/bin/hw/android\.hardware\.nfc-service\.wsa' "$FILE_CONTEXTS"; then
     printf '%s\n' '/system_ext/bin/hw/android\.hardware\.nfc-service\.wsa    u:object_r:hal_bluetooth_wsa_exec:s0' >> "$FILE_CONTEXTS"
@@ -79,17 +78,27 @@ replace_file "$SERVICE_CONTEXTS" /etc/selinux/system_ext_service_contexts 644 /e
 # fragments on boot. These are the CIL equivalents of:
 #   hal_server_domain(hal_bluetooth_wsa, hal_nfc)
 dump_file /etc/selinux/system_ext_sepolicy.cil "$POLICY"
-grep -A20 '^(typeattributeset hal_nfc ' "$POLICY" | grep -Fq hal_bluetooth_wsa || {
-    printf '%s\n' '(typeattributeset hal_nfc (hal_bluetooth_wsa))' >> "$POLICY"
-}
-grep -A20 '^(typeattributeset hal_nfc_server ' "$POLICY" | grep -Fq hal_bluetooth_wsa || {
-    printf '%s\n' '(typeattributeset hal_nfc_server (hal_bluetooth_wsa))' >> "$POLICY"
-}
-replace_file "$POLICY" /etc/selinux/system_ext_sepolicy.cil 644 /etc/selinux/system_ext_sepolicy.cil
+python3 - "$POLICY" <<'PY'
+import pathlib
+import re
+import sys
 
-debugfs -R "ea_get -f $LABEL /bin/hw/android.hardware.bluetooth-service.wsa security.selinux" "$RAW" >/dev/null 2>&1
-[[ -s $LABEL ]] || { echo "Could not read the existing WSA host-bridge executable label." >&2; exit 1; }
-debugfs -w -R "ea_set -f $LABEL /bin/hw/android.hardware.nfc-service.wsa security.selinux" "$RAW" >/dev/null 2>&1
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+domain = "hal_bluetooth_wsa"
+for attribute in ("hal_nfc", "hal_nfc_server"):
+    pattern = re.compile(r"\\(typeattributeset\\s+" + attribute + r"\\s+\\(([^()]*)\\)\\)")
+    match = pattern.search(text)
+    if match:
+        members = match.group(1).split()
+        if domain not in members:
+            members.append(domain)
+            text = text[:match.start(1)] + " ".join(members) + text[match.end(1):]
+    else:
+        text += f"\\n(typeattributeset {attribute} ({domain}))\\n"
+path.write_text(text, encoding="utf-8")
+PY
+replace_file "$POLICY" /etc/selinux/system_ext_sepolicy.cil 644 /etc/selinux/system_ext_sepolicy.cil
 
 log "Checking the modified ext4 filesystem"
 e2fsck -fn "$RAW" >/dev/null
