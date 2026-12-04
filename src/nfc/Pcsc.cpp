@@ -2,6 +2,7 @@
 #include "nfc/Pcsc.h"
 
 #include <winscard.h>
+#include <cwchar>
 #include <vector>
 
 #pragma comment(lib, "Winscard.lib")
@@ -55,7 +56,7 @@ Scan Inspect() {
             DWORD state = 0;
             DWORD protocol = 0;
             wchar_t readerName[256]{};
-            DWORD readerNameChars = static_cast<DWORD>(std::size(readerName));
+            DWORD readerNameChars = static_cast<DWORD>(sizeof(readerName) / sizeof(readerName[0]));
             DWORD atrBytes = SCARD_ATR_LENGTH;
             reader.atr.resize(SCARD_ATR_LENGTH);
             reader.error = SCardStatusW(card, readerName, &readerNameChars, &state, &protocol,
