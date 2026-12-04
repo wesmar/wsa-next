@@ -69,7 +69,7 @@ extract_binder_ndk() {
     curl --fail --location --silent --show-error \
         "https://github.com/wesmar/wsa-next/releases/download/$release/system.vhdx.zst" \
         -o "$WORK/$arch-system.vhdx.zst"
-    zstd -q -d -f "$WORK/$arch-system.vhdx.zst" -o "$vhdx"
+    zstd -q -d --long=31 -f "$WORK/$arch-system.vhdx.zst" -o "$vhdx"
     qemu-img convert -q -f vhdx -O raw "$vhdx" "$raw"
 
     local image_path
