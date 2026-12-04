@@ -42,17 +42,18 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT"
 AIDL_ROOT="$WORK/aidl"
+AIDL_API="$AIDL_ROOT/aidl_api/android.hardware.nfc/2"
 GEN="$WORK/generated"
 mkdir -p "$AIDL_ROOT" "$GEN/src" "$GEN/include"
 
 echo "[nfc-hal] Fetching the pinned Android 15 NFC AIDL definitions ($AIDL_TAG)"
 curl --fail --location --silent --show-error "$AIDL_URL" -o "$WORK/nfc-aidl.tar.gz"
 tar -xzf "$WORK/nfc-aidl.tar.gz" -C "$AIDL_ROOT"
-[[ -f $AIDL_ROOT/android/hardware/nfc/INfc.aidl ]] || {
+[[ -f $AIDL_API/android/hardware/nfc/INfc.aidl ]] || {
     echo "The Android NFC AIDL archive has an unexpected layout." >&2
     exit 1
 }
-mapfile -t AIDL_FILES < <(find "$AIDL_ROOT/android/hardware/nfc" -maxdepth 1 -name '*.aidl' -type f | sort)
+mapfile -t AIDL_FILES < <(find "$AIDL_API/android/hardware/nfc" -maxdepth 1 -name '*.aidl' -type f | sort)
 "$AIDL" --lang=ndk --structured --version=2 -I "$AIDL_ROOT" \
     -o "$GEN/src" -h "$GEN/include" "${AIDL_FILES[@]}"
 mapfile -t GENERATED < <(find "$GEN/src" -name '*.cpp' -type f | sort)
