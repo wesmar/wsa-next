@@ -54,10 +54,11 @@ Scan Inspect() {
             reader.protocol = activeProtocol;
             DWORD state = 0;
             DWORD protocol = 0;
-            DWORD readerNameChars = 0;
+            wchar_t readerName[256]{};
+            DWORD readerNameChars = static_cast<DWORD>(std::size(readerName));
             DWORD atrBytes = SCARD_ATR_LENGTH;
             reader.atr.resize(SCARD_ATR_LENGTH);
-            reader.error = SCardStatusW(card, nullptr, &readerNameChars, &state, &protocol,
+            reader.error = SCardStatusW(card, readerName, &readerNameChars, &state, &protocol,
                                         reader.atr.data(), &atrBytes);
             if (reader.error == SCARD_S_SUCCESS) {
                 reader.protocol = protocol;
