@@ -1,7 +1,7 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
-# Bluetooth HCI HAL of WSA (device/wsa/wsa_x86_64/bluetooth): a platform process that serves
-# android.hardware.bluetooth.IBluetoothHci/default and forwards HCI packets to the Bluetooth
-# bridge on the Windows host over a Hyper-V socket (vsock).
+# Shared WSA host-bridge HAL domain (device/wsa/wsa_x86_64): platform services that exchange
+# hardware-protocol messages with Windows over Hyper-V sockets (vsock). It serves Bluetooth HCI
+# and the NFC AIDL controller; both use the same restricted host-bridge transport permissions.
 type hal_bluetooth_wsa, domain, coredomain;
 type hal_bluetooth_wsa_exec, system_file_type, exec_type, file_type;
 init_daemon_domain(hal_bluetooth_wsa)
