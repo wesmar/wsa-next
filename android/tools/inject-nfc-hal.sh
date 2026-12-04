@@ -36,23 +36,28 @@ dump_file() {
     fi
 }
 replace_file() {
-    local source=$1 image_path=$2 mode=$3
+    local source=$1 image_path=$2 mode=$3 label_source=$4
+    local label_file="$WORK/label.bin"
+    debugfs -R "ea_get -f $label_file $label_source security.selinux" "$RAW" >/dev/null 2>&1
+    [[ -s $label_file ]] || { echo "Could not preserve SELinux label from $label_source." >&2; exit 1; }
     debugfs -w -R "rm $image_path" "$RAW" >/dev/null 2>&1 || true
     debugfs -w -R "write $source $image_path" "$RAW" >/dev/null
     debugfs -w -f - "$RAW" >/dev/null 2>&1 <<EOF
 sif $image_path mode 0100$mode
 sif $image_path uid 0
 sif $image_path gid 0
+ea_set -f $label_file $image_path security.selinux
 EOF
+    rm -f "$label_file"
 }
 
 log "Converting system_ext VHDX to a writable ext4 image"
 qemu-img convert -q -f vhdx -O raw "$INPUT" "$RAW"
 
 # Install the service, init definition and VINTF declaration.
-replace_file "$BINARY" /bin/hw/android.hardware.nfc-service.wsa 755
-replace_file "$NFC_DIR/android.hardware.nfc-service.wsa.rc" /etc/init/android.hardware.nfc-service.wsa.rc 644
-replace_file "$NFC_DIR/android.hardware.nfc-service.wsa.xml" /etc/vintf/manifest/android.hardware.nfc-service.wsa.xml 644
+replace_file "$BINARY" /bin/hw/android.hardware.nfc-service.wsa 755 /bin/hw/android.hardware.bluetooth-service.wsa
+replace_file "$NFC_DIR/android.hardware.nfc-service.wsa.rc" /etc/init/android.hardware.nfc-service.wsa.rc 644 /etc/init/android.hardware.bluetooth-service.wsa.rc
+replace_file "$NFC_DIR/android.hardware.nfc-service.wsa.xml" /etc/vintf/manifest/android.hardware.nfc-service.wsa.xml 644 /etc/vintf/manifest/android.hardware.bluetooth-service.wsa.xml
 
 # Extend the runtime file-context database and set the executable's xattr. The executable reuses
 # hal_bluetooth_wsa_exec because that existing WSA host-bridge domain already has AF_VSOCK listen/
@@ -61,26 +66,26 @@ dump_file /etc/selinux/system_ext_file_contexts "$FILE_CONTEXTS"
 if ! grep -Fq '/system_ext/bin/hw/android\.hardware\.nfc-service\.wsa' "$FILE_CONTEXTS"; then
     printf '%s\n' '/system_ext/bin/hw/android\.hardware\.nfc-service\.wsa    u:object_r:hal_bluetooth_wsa_exec:s0' >> "$FILE_CONTEXTS"
 fi
-replace_file "$FILE_CONTEXTS" /etc/selinux/system_ext_file_contexts 644
+replace_file "$FILE_CONTEXTS" /etc/selinux/system_ext_file_contexts 644 /etc/selinux/system_ext_file_contexts
 
 dump_file /etc/selinux/system_ext_service_contexts "$SERVICE_CONTEXTS"
 if ! grep -Fq 'android.hardware.nfc.INfc/default' "$SERVICE_CONTEXTS"; then
     printf '%s\n' 'android.hardware.nfc.INfc/default    u:object_r:hal_nfc_service:s0' >> "$SERVICE_CONTEXTS"
 fi
-replace_file "$SERVICE_CONTEXTS" /etc/selinux/system_ext_service_contexts 644
+replace_file "$SERVICE_CONTEXTS" /etc/selinux/system_ext_service_contexts 644 /etc/selinux/system_ext_file_contexts
 
 # Reuse the platform's existing hal_nfc and hal_nfc_server attributes instead of rebuilding the
 # Android SELinux policy from source. init notices the changed CIL hash and compiles the policy
 # fragments on boot. These are the CIL equivalents of:
 #   hal_server_domain(hal_bluetooth_wsa, hal_nfc)
 dump_file /etc/selinux/system_ext_sepolicy.cil "$POLICY"
-grep -q '(typeattributeset hal_nfc (' "$POLICY" || {
+grep -A20 '^(typeattributeset hal_nfc ' "$POLICY" | grep -Fq hal_bluetooth_wsa || {
     printf '%s\n' '(typeattributeset hal_nfc (hal_bluetooth_wsa))' >> "$POLICY"
 }
-grep -q '(typeattributeset hal_nfc_server (' "$POLICY" || {
+grep -A20 '^(typeattributeset hal_nfc_server ' "$POLICY" | grep -Fq hal_bluetooth_wsa || {
     printf '%s\n' '(typeattributeset hal_nfc_server (hal_bluetooth_wsa))' >> "$POLICY"
 }
-replace_file "$POLICY" /etc/selinux/system_ext_sepolicy.cil 644
+replace_file "$POLICY" /etc/selinux/system_ext_sepolicy.cil 644 /etc/selinux/system_ext_sepolicy.cil
 
 debugfs -R "ea_get -f $LABEL /bin/hw/android.hardware.bluetooth-service.wsa security.selinux" "$RAW" >/dev/null 2>&1
 [[ -s $LABEL ]] || { echo "Could not read the existing WSA host-bridge executable label." >&2; exit 1; }
