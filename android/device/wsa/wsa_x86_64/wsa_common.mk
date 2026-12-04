@@ -62,7 +62,7 @@ PRODUCT_PACKAGES += \
     android.hardware.bluetooth-service.wsa
 
 # NFC (WSA 2407 had none): an AIDL INfc controller backed by the Windows PC/SC bridge over vsock.
-PRODUCT_PACKAGES += \\
+PRODUCT_PACKAGES += \
     android.hardware.nfc-service.wsa
 
 # Fingerprint (WSA 2407 had none): an AIDL IFingerprint HAL backed by Windows Hello on the host
