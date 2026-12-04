@@ -11,8 +11,20 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    name: NFC protocol tests
+    runs-on: windows-2025
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Test NFC wire protocol
+        shell: pwsh
+        run: ./tests/nfc/run-tests.ps1
+
   build:
     name: Release (${{ matrix.platform }})
+    needs: test
     runs-on: windows-2025
     strategy:
       fail-fast: false
@@ -26,10 +38,6 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
-
-      - name: Test NFC wire protocol
-        shell: pwsh
-        run: ./tests/nfc/run-tests.ps1
 
       - name: Build WSA-Next
         shell: pwsh
