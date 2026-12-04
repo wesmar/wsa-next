@@ -61,9 +61,13 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.bluetooth-service.wsa
 
-# NFC (WSA 2407 had none): an AIDL INfc controller backed by the Windows PC/SC bridge over vsock.
+# NFC (WSA 2407 had none): the Android NFC stack plus an AIDL INfc controller backed by
+# the Windows PC/SC bridge over vsock. The feature declaration makes NfcNci start.
 PRODUCT_PACKAGES += \
+    NfcNci \
     android.hardware.nfc-service.wsa
+PRODUCT_COPY_FILES += \
+    device/wsa/wsa_x86_64/nfc/android.hardware.nfc.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.hardware.nfc.xml
 
 # Fingerprint (WSA 2407 had none): an AIDL IFingerprint HAL backed by Windows Hello on the host
 # over vsock port "WSFP" (device/wsa/wsa_x86_64/fingerprint).
