@@ -73,14 +73,17 @@ extract_binder_ndk() {
     qemu-img convert -q -f vhdx -O raw "$vhdx" "$raw"
 
     local image_path
-    for image_path in /lib64/libbinder_ndk.so /lib/libbinder_ndk.so; do
-        if debugfs -R "stat $image_path" "$raw" 2>/dev/null | grep -q '^Inode:'; then
+    for image_path in /lib64/libbinder_ndk.so /lib/libbinder_ndk.so \
+        /system/lib64/libbinder_ndk.so /system/lib/libbinder_ndk.so \
+        /system_ext/lib64/libbinder_ndk.so /system_ext/lib/libbinder_ndk.so; do
+        if debugfs -R "stat $image_path" "$raw" 2>/dev/null | grep -q 'Inode:'; then
             debugfs -R "dump $image_path $library" "$raw" >/dev/null 2>&1
             break
         fi
     done
     [[ -s $library ]] || {
-        echo "Could not extract libbinder_ndk.so from the $arch system image." >&2
+        echo "Could not extract libbinder_ndk.so from the $arch system image. Root entries:" >&2
+        debugfs -R "ls -l /" "$raw" 2>/dev/null >&2 || true
         exit 1
     }
     rm -f "$vhdx" "$raw" "$WORK/$arch-system.vhdx.zst"
