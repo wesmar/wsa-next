@@ -1,7 +1,7 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 # Build and run portable NFC protocol tests with the Visual Studio compiler on Windows.
 $ErrorActionPreference = 'Stop'
-$vswhere = Join-Path $env:ProgramFiles(x86) 'Microsoft Visual Studio\Installer\vswhere.exe'
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $vs = & $vswhere -latest -products '*' -property installationPath
 if (-not $vs) { throw 'Visual Studio with C++ tools was not found.' }
 $devcmd = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
