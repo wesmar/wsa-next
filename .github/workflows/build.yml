@@ -50,8 +50,19 @@ jobs:
         with:
           packages: ''
 
+      - name: Cache Android SDK and binder libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk/27.3.13750724
+            /usr/local/lib/android/sdk/build-tools/35.0.0
+            /usr/local/lib/android/sdk/platforms/android-35
+            out/nfc-hal/x64/libbinder_ndk.so
+            out/nfc-hal/arm64/libbinder_ndk.so
+          key: android-nfc-sdk-35-ndk27.3.13750724-binder-android15-r36-v1
+
       - name: Install Android NDK and AIDL compiler
-        run: sdkmanager "build-tools;35.0.0" "platforms;android-35" "ndk;27.2.12479018"
+        run: sdkmanager "build-tools;35.0.0" "platforms;android-35" "ndk;27.3.13750724"
 
       - name: Build x64 and ARM64 NFC HAL without AOSP
         run: bash android/tools/build-nfc-hal.sh out/nfc-hal
