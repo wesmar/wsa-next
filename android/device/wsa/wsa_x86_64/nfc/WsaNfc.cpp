@@ -495,7 +495,7 @@ void WsaNfc::HandleData(const PacketView& packet) {
 
     std::size_t offset = 0;
     do {
-        const std::size_t count = std::min<std::size_t>(255, response.size() - offset);
+        const std::size_t count = std::min<std::size_t>(WN::Nfc::Nci::kMaxDataPacketPayload, response.size() - offset);
         const bool more = offset + count < response.size();
         SendNci(DataPacket(std::span<const std::uint8_t>(response).subspan(offset, count),
                            packet.groupOrConnection, more));
