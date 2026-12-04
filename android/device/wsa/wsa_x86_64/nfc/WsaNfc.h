@@ -4,9 +4,13 @@
 
 #include <aidl/android/hardware/nfc/BnNfc.h>
 
+#include "Nci.h"
+#include "Wire.h"
+
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <mutex>
 #include <thread>
 #include <vector>
