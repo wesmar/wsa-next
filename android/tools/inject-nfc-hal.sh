@@ -82,7 +82,8 @@ grep -q '(typeattributeset hal_nfc_server (' "$POLICY" || {
 }
 replace_file "$POLICY" /etc/selinux/system_ext_sepolicy.cil 644
 
-printf '%s' 'u:object_r:hal_bluetooth_wsa_exec:s0' > "$LABEL"
+debugfs -R "ea_get -f $LABEL /bin/hw/android.hardware.bluetooth-service.wsa security.selinux" "$RAW" >/dev/null 2>&1
+[[ -s $LABEL ]] || { echo "Could not read the existing WSA host-bridge executable label." >&2; exit 1; }
 debugfs -w -R "ea_set -f $LABEL /bin/hw/android.hardware.nfc-service.wsa security.selinux" "$RAW" >/dev/null 2>&1
 
 log "Checking the modified ext4 filesystem"
