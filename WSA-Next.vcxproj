@@ -104,7 +104,9 @@
     <ClCompile Include="src\telephony\ModemBridge.cpp" />
     <ClCompile Include="src\telephony\SimCard.cpp" />
     <ClCompile Include="src\nfc\Pcsc.cpp" />
-    <ClCompile Include="src\nfc\Bridge.cpp" />    <ClCompile Include="src\app\main.cpp" />
+    <ClCompile Include="src\nfc\Bridge.cpp">
+      <ObjectFileName>$(IntDir)NfcBridge.obj</ObjectFileName>
+    </ClCompile>    <ClCompile Include="src\app\main.cpp" />
     <ClCompile Include="src\bluetooth\Bridge.cpp" />
     <ClCompile Include="src\bluetooth\Controller.cpp" />
     <ClCompile Include="src\bluetooth\Crypto.cpp" />
