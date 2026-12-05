@@ -72,8 +72,8 @@ inline std::vector<std::uint8_t> CoreResetResponse() {
 
 inline std::vector<std::uint8_t> CoreInitResponse() {
     // NCI 1.0: status, NFCC features, RF interfaces, connection/routing limits,
-    // control/large-parameter limits, manufacturer ID and manufacturer data length.
-    constexpr std::array<std::uint8_t, 18> payload{
+    // control/large-parameter limits, manufacturer ID, and zero-length manufacturer data.
+    constexpr std::array<std::uint8_t, 15> payload{
         0x00,                         // status
         0x00, 0x00, 0x00, 0x00,       // NFCC features (no optional features)
         0x01,                         // number of supported RF interfaces
@@ -83,7 +83,7 @@ inline std::vector<std::uint8_t> CoreInitResponse() {
         kMaxControlPayload,           // maximum control packet payload
         0xFF, 0xFF,                   // maximum size for large parameters
         0x00,                         // manufacturer ID unavailable
-        0x00, 0x00, 0x00, 0x00        // manufacturer-specific information
+        0x00                          // manufacturer-specific information length
     };
     return Control(kMessageResponse, kCoreGroup, kCoreInit, payload);
 }
@@ -132,6 +132,12 @@ inline std::vector<std::uint8_t> TypeAActivatedNotification() {
         0x05, 0x75, 0x77, 0x81, 0x02  // ATS
     };
     return Control(kMessageNotification, kRfGroup, kRfIntfActivated, payload);
+}
+
+inline std::vector<std::uint8_t> DeactivationNotification(std::uint8_t type,
+                                                            std::uint8_t reason) {
+    const std::array<std::uint8_t, 2> payload{type, reason};
+    return Control(kMessageNotification, kRfGroup, kRfDeactivate, payload);
 }
 
 inline std::vector<std::uint8_t> DataPacket(std::span<const std::uint8_t> payload,
