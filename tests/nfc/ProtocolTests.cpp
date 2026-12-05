@@ -1,5 +1,5 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
-// Portable NFC wire-protocol tests. No reader, card, Android image or network is required.
+// Portable NFC wire-protocol and NCI packet tests. No reader, card, Android image or network is required.
 #include "nfc/Protocol.h"
 #include "nfc/Nci.h"
 
@@ -144,50 +144,67 @@ void NciInitializationPackets() {
     const std::vector<std::uint8_t> reset{0x40, 0x00, 0x03, 0x00, 0x10, 0x00};
     CHECK(CoreResetResponse() == reset);
 
-    const auto init = CoreInitResponse();
-    CHECK(init.size() == 21);
-    CHECK(init[0] == 0x40 && init[1] == kCoreInit && init[2] == 18);
-    CHECK(init[3] == 0x00);
-    CHECK(init[8] == 0x01);
-    CHECK(init[9] == kRfInterfaceIsoDep);
-    CHECK(init[10] == 0x01);
-    CHECK(init[11] == 0x00 && init[12] == 0x00);
-    CHECK(init[17] == 0x00);
+    // CORE_INIT_RSP has a 15-byte payload: the manufacturer-specific data length
+    // is zero, so no trailing manufacturer data bytes may follow it.
+    const std::vector<std::uint8_t> init{
+        0x40, 0x01, 0x0F,
+        0x00,                         // status
+        0x00, 0x00, 0x00, 0x00,       // NFCC features
+        0x01, 0x02,                   // one supported RF interface: ISO-DEP
+        0x01,                         // maximum logical connections
+        0x00, 0x00,                   // maximum routing table size
+        0xFF,                         // maximum control packet payload
+        0xFF, 0xFF,                   // maximum large parameter size
+        0x00,                         // manufacturer ID
+        0x00                          // manufacturer-specific information length
+    };
+    CHECK(CoreInitResponse() == init);
 }
 
 void NciDiscoveryPackets() {
     using namespace WN::Nfc::Nci;
-    const auto discover = TypeADiscoveryNotification();
-    CHECK(discover.size() == 16);
-    CHECK(discover[0] == (kMessageNotification | kRfGroup));
-    CHECK(discover[1] == kRfDiscover);
-    CHECK(discover[2] == 13);
-    CHECK(discover[3] == 0x01);
-    CHECK(discover[4] == kProtocolIsoDep);
-    CHECK(discover[6] == 0x08);
-    CHECK(discover[15] == 0x00);
+    const std::vector<std::uint8_t> discover{
+        0x61, 0x03, 0x0D,
+        0x01, 0x04, 0x00, 0x08, 0x04, 0x00, 0x04,
+        0x04, 0x11, 0x22, 0x33, 0x20, 0x00
+    };
+    CHECK(TypeADiscoveryNotification() == discover);
 
-    const auto activated = TypeAActivatedNotification();
-    CHECK(activated.size() == 27);
-    CHECK(activated[0] == (kMessageNotification | kRfGroup));
-    CHECK(activated[1] == kRfIntfActivated);
-    CHECK(activated[2] == 24);
-    CHECK(activated[4] == kRfInterfaceIsoDep);
-    CHECK(activated[5] == kProtocolIsoDep);
-    CHECK(activated[18] == 0x00); // NFC-A poll mode
-    CHECK(activated[22] == 0x05); // ATS length
+    const std::vector<std::uint8_t> activated{
+        0x61, 0x05, 0x18,
+        0x01, 0x02, 0x04, 0x00, 0xF0, 0x01, 0x08,
+        0x04, 0x00, 0x04, 0x04, 0x11, 0x22, 0x33, 0x20,
+        0x00, 0x00, 0x00, 0x05, 0x05, 0x75, 0x77, 0x81, 0x02
+    };
+    CHECK(TypeAActivatedNotification() == activated);
+
+    const std::vector<std::uint8_t> deactivated{0x61, 0x06, 0x02, 0x00, 0x02};
+    CHECK(DeactivationNotification(0x00, 0x02) == deactivated);
 }
 
-void NciDataPackets() {
+void NciDataPacketFragmentation() {
     using namespace WN::Nfc::Nci;
+    const std::vector<std::uint8_t> firstPayload{0x00, 0xA4, 0x04};
+    const std::vector<std::uint8_t> secondPayload{0x00, 0x01, 0x02};
+    const auto first = DataPacket(firstPayload, 0, true);
+    const auto second = DataPacket(secondPayload, 0, false);
+
+    PacketView packet;
+    CHECK(Parse(first, packet));
+    CHECK(packet.messageType == kMessageData && packet.moreFragments);
+    CHECK(packet.groupOrConnection == 0 && packet.payload == firstPayload);
+    CHECK(Parse(second, packet));
+    CHECK(packet.messageType == kMessageData && !packet.moreFragments);
+    CHECK(packet.groupOrConnection == 0 && packet.payload == secondPayload);
+
     const std::vector<std::uint8_t> payload{0x90, 0x00, 0xA5};
     const std::vector<std::uint8_t> expected{0x10, 0x00, 0x03, 0x90, 0x00, 0xA5};
     CHECK(DataPacket(payload, 0, true) == expected);
     CHECK(DataPacket(payload, 1, false)[0] == 0x01);
+
     const std::vector<std::uint8_t> empty;
     const std::vector<std::uint8_t> emptyPresenceCheck{0x00, 0x00, 0x00};
     CHECK(DataPacket(empty, 0) == emptyPresenceCheck);
-    PacketView packet;
     CHECK(Parse(emptyPresenceCheck, packet));
     CHECK(packet.messageType == kMessageData && packet.payload.empty());
     CHECK(DataPacket(std::vector<std::uint8_t>(256), 0).empty());
@@ -205,11 +222,11 @@ int main() {
     NciCommandParsing();
     NciInitializationPackets();
     NciDiscoveryPackets();
-    NciDataPackets();
+    NciDataPacketFragmentation();
     if (failures) {
         std::cerr << failures << " NFC protocol test(s) failed\n";
         return 1;
     }
-    std::cout << "All NFC protocol tests passed\n";
+    std::cout << "All NFC protocol and NCI tests passed\n";
     return 0;
 }
