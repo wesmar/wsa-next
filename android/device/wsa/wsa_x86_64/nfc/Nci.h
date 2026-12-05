@@ -29,6 +29,7 @@ inline constexpr std::uint8_t kRfInterfaceIsoDep = 0x02;
 inline constexpr std::uint8_t kRfTechModePollA = 0x00;
 inline constexpr std::uint8_t kMaxControlPayload = 0xFF;
 inline constexpr std::uint8_t kMaxDataPacketPayload = 0xF0;
+inline constexpr std::size_t kMaxReassembledApdu = 65535;
 
 struct PacketView {
     std::uint8_t messageType{};
@@ -49,6 +50,40 @@ inline bool Parse(std::span<const std::uint8_t> bytes, PacketView& packet) noexc
     packet.payload = bytes.subspan(3);
     return true;
 }
+
+enum class ReassemblyResult {
+    Incomplete,
+    Complete,
+    TooLarge,
+    InvalidPacket,
+};
+
+// Reassembles NCI data packets into one ISO-DEP APDU. The limit matches the
+// HAL's advertised maxIsoDepTransceiveLength and prevents unbounded accumulation.
+class DataReassembler {
+public:
+    ReassemblyResult Append(const PacketView& packet, std::vector<std::uint8_t>& complete) {
+        complete.clear();
+        if (packet.messageType != kMessageData) {
+            Reset();
+            return ReassemblyResult::InvalidPacket;
+        }
+        if (packet.payload.size() > kMaxReassembledApdu - m_pending.size()) {
+            Reset();
+            return ReassemblyResult::TooLarge;
+        }
+        m_pending.insert(m_pending.end(), packet.payload.begin(), packet.payload.end());
+        if (packet.moreFragments) return ReassemblyResult::Incomplete;
+        complete.swap(m_pending);
+        return ReassemblyResult::Complete;
+    }
+
+    void Reset() noexcept { m_pending.clear(); }
+    [[nodiscard]] std::size_t buffered() const noexcept { return m_pending.size(); }
+
+private:
+    std::vector<std::uint8_t> m_pending;
+};
 
 inline std::vector<std::uint8_t> Control(std::uint8_t messageType, std::uint8_t group,
                                          std::uint8_t opcode,
@@ -152,6 +187,24 @@ inline std::vector<std::uint8_t> DataPacket(std::span<const std::uint8_t> payloa
     packet.push_back(static_cast<std::uint8_t>(payload.size()));
     packet.insert(packet.end(), payload.begin(), payload.end());
     return packet;
+}
+
+inline std::vector<std::vector<std::uint8_t>> FragmentData(
+    std::span<const std::uint8_t> payload, std::uint8_t connectionId = 0) {
+    if (connectionId > 0x0F) return {};
+    std::vector<std::vector<std::uint8_t>> packets;
+    if (payload.empty()) {
+        packets.push_back(DataPacket(payload, connectionId, false));
+        return packets;
+    }
+    for (std::size_t offset = 0; offset < payload.size();) {
+        const std::size_t count = std::min<std::size_t>(
+            kMaxDataPacketPayload, payload.size() - offset);
+        const bool more = offset + count < payload.size();
+        packets.push_back(DataPacket(payload.subspan(offset, count), connectionId, more));
+        offset += count;
+    }
+    return packets;
 }
 
 }  // namespace WN::Nfc::Nci

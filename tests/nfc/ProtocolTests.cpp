@@ -213,6 +213,74 @@ void NciDataPacketFragmentation() {
     CHECK(DataPacket(std::vector<std::uint8_t>(256), 0).empty());
 }
 
+void NciApduReassembly() {
+    using namespace WN::Nfc::Nci;
+    DataReassembler reassembler;
+    std::vector<std::uint8_t> complete;
+    const std::vector<std::uint8_t> first{0x00, 0xA4, 0x04};
+    const std::vector<std::uint8_t> second{0x00, 0x05, 0xD2, 0x76, 0x00};
+    PacketView packet{kMessageData, true, 0, 0, first};
+    CHECK(reassembler.Append(packet, complete) == ReassemblyResult::Incomplete);
+    CHECK(complete.empty());
+    CHECK(reassembler.buffered() == first.size());
+
+    packet.payload = second;
+    packet.moreFragments = false;
+    CHECK(reassembler.Append(packet, complete) == ReassemblyResult::Complete);
+    const std::vector<std::uint8_t> expected{0x00, 0xA4, 0x04, 0x00, 0x05, 0xD2, 0x76, 0x00};
+    CHECK(complete == expected);
+    CHECK(reassembler.buffered() == 0);
+
+    // A complete APDU must not leak into the next transaction.
+    packet.payload = first;
+    packet.moreFragments = false;
+    CHECK(reassembler.Append(packet, complete) == ReassemblyResult::Complete);
+    CHECK(complete == first);
+
+    // Enforce the same 65535-byte ceiling advertised by getConfig().
+    const std::vector<std::uint8_t> maximum(kMaxReassembledApdu, 0x5A);
+    packet.payload = maximum;
+    packet.moreFragments = false;
+    CHECK(reassembler.Append(packet, complete) == ReassemblyResult::Complete);
+    CHECK(complete.size() == kMaxReassembledApdu);
+
+    const std::vector<std::uint8_t> tooLarge(1, 0x00);
+    packet.payload = maximum;
+    packet.moreFragments = true;
+    CHECK(reassembler.Append(packet, complete) == ReassemblyResult::Incomplete);
+    packet.payload = tooLarge;
+    packet.moreFragments = false;
+    CHECK(reassembler.Append(packet, complete) == ReassemblyResult::TooLarge);
+    CHECK(reassembler.buffered() == 0);
+    CHECK(complete.empty());
+
+    packet.messageType = kMessageCommand;
+    packet.payload = first;
+    CHECK(reassembler.Append(packet, complete) == ReassemblyResult::InvalidPacket);
+    CHECK(reassembler.buffered() == 0);
+}
+
+void NciApduResponseFragmentation() {
+    using namespace WN::Nfc::Nci;
+    const std::vector<std::uint8_t> response(500, 0xA5);
+    const auto fragments = FragmentData(response, 0);
+    CHECK(fragments.size() == 3);
+    PacketView packet;
+    CHECK(Parse(fragments[0], packet));
+    CHECK(packet.moreFragments && packet.payload.size() == kMaxDataPacketPayload);
+    CHECK(Parse(fragments[1], packet));
+    CHECK(packet.moreFragments && packet.payload.size() == kMaxDataPacketPayload);
+    CHECK(Parse(fragments[2], packet));
+    CHECK(!packet.moreFragments && packet.payload.size() == 20);
+
+    const std::vector<std::uint8_t> empty;
+    const auto emptyFragments = FragmentData(empty);
+    CHECK(emptyFragments.size() == 1);
+    CHECK(Parse(emptyFragments.front(), packet));
+    CHECK(!packet.moreFragments && packet.payload.empty());
+    CHECK(FragmentData(response, 0x10).empty());
+}
+
 }  // namespace
 
 int main() {
@@ -226,6 +294,8 @@ int main() {
     NciInitializationPackets();
     NciDiscoveryPackets();
     NciDataPacketFragmentation();
+    NciApduReassembly();
+    NciApduResponseFragmentation();
     if (failures) {
         std::cerr << failures << " NFC protocol test(s) failed\n";
         return 1;

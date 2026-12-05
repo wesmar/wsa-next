@@ -32,7 +32,6 @@ using WN::Nfc::Wire::Frame;
 using WN::Nfc::Wire::Type;
 
 constexpr std::uint32_t kBridgePort = 0x57534E46;  // "WSNF"
-constexpr std::size_t kMaxApdu = 65535;
 constexpr std::uint8_t kCoreSetConfig = 0x02;
 constexpr std::uint8_t kCoreGetConfig = 0x03;
 constexpr std::uint8_t kCoreConnCredits = 0x06;
@@ -300,7 +299,7 @@ ndk::ScopedAStatus WsaNfc::open(const std::shared_ptr<INfcClientCallback>& clien
     {
         std::lock_guard<std::mutex> lock(mStateMutex);
         mOpened = true;
-        mPendingData.clear();
+        mPendingData.Reset();
     }
     mDiscoveryActive = false;
     mTargetAnnounced = false;
@@ -485,26 +484,20 @@ void WsaNfc::HandleData(const PacketView& packet) {
     std::vector<std::uint8_t> apdu;
     {
         std::lock_guard<std::mutex> lock(mStateMutex);
-        if (mPendingData.size() + packet.payload.size() > kMaxApdu) {
-            mPendingData.clear();
+        const auto result = mPendingData.Append(packet, apdu);
+        if (result == WN::Nfc::Nci::ReassemblyResult::Incomplete) return;
+        if (result != WN::Nfc::Nci::ReassemblyResult::Complete) {
+            __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "Discarded invalid or oversized NCI data chain");
             return;
         }
-        mPendingData.insert(mPendingData.end(), packet.payload.begin(), packet.payload.end());
-        if (packet.moreFragments) return;
-        apdu.swap(mPendingData);
     }
 
     std::vector<std::uint8_t> response;
     if (!ExchangeApdu(apdu, response)) response = {0x6F, 0x00};
 
-    std::size_t offset = 0;
-    do {
-        const std::size_t count = std::min<std::size_t>(WN::Nfc::Nci::kMaxDataPacketPayload, response.size() - offset);
-        const bool more = offset + count < response.size();
-        SendNci(DataPacket(std::span<const std::uint8_t>(response).subspan(offset, count),
-                           packet.groupOrConnection, more));
-        offset += count;
-    } while (offset < response.size());
+    for (auto& fragment : WN::Nfc::Nci::FragmentData(response, packet.groupOrConnection)) {
+        SendNci(std::move(fragment));
+    }
 
     const std::array<std::uint8_t, 3> credit{0x01, 0x00, 0x01};
     SendNci(Control(kMessageNotification, kCoreGroup, kCoreConnCredits, credit));

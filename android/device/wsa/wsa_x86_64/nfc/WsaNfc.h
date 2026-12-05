@@ -55,7 +55,7 @@ private:
     std::mutex mStateMutex;
     std::mutex mBridgeMutex;
     std::shared_ptr<INfcClientCallback> mCallback;
-    std::vector<std::uint8_t> mPendingData;
+    WN::Nfc::Nci::DataReassembler mPendingData;
     int mBridgeFd = -1;
     int mListenerFd = -1;
     bool mOpened = false;
