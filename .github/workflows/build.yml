@@ -1,11 +1,14 @@
 name: Build
 
 on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+    - "**"
   push:
     branches:
       - "**"
-  pull_request:
-  workflow_dispatch:
+
 
 permissions:
   contents: read
