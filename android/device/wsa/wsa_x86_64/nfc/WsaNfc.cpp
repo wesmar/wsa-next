@@ -64,13 +64,6 @@ std::uint32_t ReadU32(std::span<const std::uint8_t> bytes) {
            static_cast<std::uint32_t>(bytes[3]);
 }
 
-std::vector<std::uint8_t> NciDeactivation(std::uint8_t type, std::uint8_t reason) {
-    const std::array<std::uint8_t, 2> payload{type, reason};
-    return WN::Nfc::Nci::Control(WN::Nfc::Nci::kMessageNotification,
-                                 WN::Nfc::Nci::kRfGroup,
-                                 WN::Nfc::Nci::kRfDeactivate, payload);
-}
-
 }  // namespace
 
 WsaNfc::~WsaNfc() {
@@ -266,7 +259,7 @@ void WsaNfc::SendEvent(NfcEvent event, NfcStatus status) {
 
 void WsaNfc::SendDeactivation(std::uint8_t type, std::uint8_t reason) {
     mActivated = false;
-    SendNci(NciDeactivation(type, reason));
+    SendNci(WN::Nfc::Nci::DeactivationNotification(type, reason));
 }
 
 void WsaNfc::PollLoop() {
