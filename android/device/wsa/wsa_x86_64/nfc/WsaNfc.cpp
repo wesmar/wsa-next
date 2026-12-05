@@ -221,7 +221,7 @@ bool WsaNfc::PollReaderState() {
 }
 
 bool WsaNfc::ExchangeApdu(std::span<const std::uint8_t> apdu, std::vector<std::uint8_t>& response) {
-    if (apdu.size() < 4 || apdu.size() > kMaxApdu) return false;
+    if (apdu.size() < 4 || apdu.size() > WN::Nfc::Nci::kMaxReassembledApdu) return false;
     std::lock_guard<std::mutex> lock(mBridgeMutex);
     if (!SendFrameLocked(Type::ApduRequest, apdu)) {
         DropBridgeLocked();
@@ -325,7 +325,7 @@ ndk::ScopedAStatus WsaNfc::close(NfcCloseType /* type */) {
     {
         std::lock_guard<std::mutex> lock(mStateMutex);
         mCallback.reset();
-        mPendingData.clear();
+        mPendingData.Reset();
     }
     return ndk::ScopedAStatus::ok();
 }
@@ -391,7 +391,7 @@ void WsaNfc::HandleCommand(const PacketView& packet) {
             mActivated = false;
             {
                 std::lock_guard<std::mutex> lock(mStateMutex);
-                mPendingData.clear();
+                mPendingData.Reset();
             }
             SendNci(CoreResetResponse());
             return;
