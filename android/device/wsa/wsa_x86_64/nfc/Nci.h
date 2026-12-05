@@ -4,7 +4,9 @@
 // on the Windows CI runner before it is wired into the AIDL HAL.
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
