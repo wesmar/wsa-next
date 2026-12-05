@@ -35,6 +35,7 @@ public:
     ndk::ScopedAStatus controlGranted(NfcStatus* status) override;
 
 private:
+    bool IsOpened();
     bool StartBridge();
     void StopBridge();
     void AcceptLoop();
