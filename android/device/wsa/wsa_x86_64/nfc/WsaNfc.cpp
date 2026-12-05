@@ -70,6 +70,11 @@ WsaNfc::~WsaNfc() {
     (void)close(NfcCloseType::DISABLE);
 }
 
+bool WsaNfc::IsOpened() {
+    std::lock_guard<std::mutex> lock(mStateMutex);
+    return mOpened;
+}
+
 bool WsaNfc::SendFrameLocked(Type type, std::span<const std::uint8_t> payload) {
     if (mBridgeFd < 0) return false;
     const auto bytes = WN::Nfc::Wire::Encode(type, payload);
@@ -327,6 +332,7 @@ ndk::ScopedAStatus WsaNfc::close(NfcCloseType /* type */) {
 }
 
 ndk::ScopedAStatus WsaNfc::coreInitialized() {
+    if (!IsOpened()) return ndk::ScopedAStatus::fromServiceSpecificError(static_cast<int>(NfcStatus::FAILED));
     SendEvent(NfcEvent::POST_INIT_CPLT, NfcStatus::OK);
     return ndk::ScopedAStatus::ok();
 }
@@ -344,6 +350,7 @@ ndk::ScopedAStatus WsaNfc::getConfig(NfcConfig* config) {
 }
 
 ndk::ScopedAStatus WsaNfc::powerCycle() {
+    if (!IsOpened()) return ndk::ScopedAStatus::fromServiceSpecificError(static_cast<int>(NfcStatus::FAILED));
     mDiscoveryActive = false;
     mTargetAnnounced = false;
     mActivated = false;
@@ -352,6 +359,7 @@ ndk::ScopedAStatus WsaNfc::powerCycle() {
 }
 
 ndk::ScopedAStatus WsaNfc::preDiscover() {
+    if (!IsOpened()) return ndk::ScopedAStatus::fromServiceSpecificError(static_cast<int>(NfcStatus::FAILED));
     SendEvent(NfcEvent::PRE_DISCOVER_CPLT, NfcStatus::OK);
     return ndk::ScopedAStatus::ok();
 }
@@ -369,6 +377,7 @@ ndk::ScopedAStatus WsaNfc::isVerboseLoggingEnabled(bool* enabled) {
 
 ndk::ScopedAStatus WsaNfc::controlGranted(NfcStatus* status) {
     if (!status) return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
+    if (!IsOpened()) return ndk::ScopedAStatus::fromServiceSpecificError(static_cast<int>(NfcStatus::FAILED));
     *status = NfcStatus::OK;
     return ndk::ScopedAStatus::ok();
 }
@@ -504,6 +513,7 @@ void WsaNfc::HandleData(const PacketView& packet) {
 ndk::ScopedAStatus WsaNfc::write(const std::vector<std::uint8_t>& data, std::int32_t* written) {
     if (!written) return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
     *written = 0;
+    if (!IsOpened()) return ndk::ScopedAStatus::fromServiceSpecificError(static_cast<int>(NfcStatus::FAILED));
     PacketView packet;
     if (!WN::Nfc::Nci::Parse(data, packet)) {
         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
