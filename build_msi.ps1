@@ -284,8 +284,8 @@ try {
         ALLUSERS               = '1'
         ARPPRODUCTICON         = 'WsaNextIcon.ico'
         ARPURLINFOABOUT        = 'https://kvc.pl/wsa-next'
-        ARPHELPLINK            = 'https://github.com/wesmar/wsa-next/issues'
-        ARPURLUPDATEINFO       = 'https://github.com/wesmar/wsa-next/releases'
+        ARPHELPLINK            = 'https://github.com/MadxXx2003/wsa-next/issues'
+        ARPURLUPDATEINFO       = 'https://github.com/MadxXx2003/wsa-next/releases'
         ARPCOMMENTS            = $en.ShortcutDesc
         ARPNOMODIFY            = '1'
         REINSTALLMODE          = 'amus'
@@ -593,7 +593,7 @@ try {
     $summary = Inv $db 'SummaryInformation' $Get @([int]20)
     $summaryValues = [ordered]@{
         1 = [int]1252; 2 = 'Installation Database'; 3 = 'WSA-Next'; 4 = $manufacturerAscii; 5 = 'Installer, WSA-Next, Windows Subsystem for Android, Android 15'
-        6 = 'WSA-Next: Android 15 for the Windows Subsystem for Android. https://github.com/wesmar/wsa-next'; 7 = "$msiPlatform;1033"; 9 = (NewGuid)
+        6 = 'WSA-Next: Android 15 for the Windows Subsystem for Android. https://github.com/MadxXx2003/wsa-next'; 7 = "$msiPlatform;1033"; 9 = (NewGuid)
         12 = [datetime]::Now; 13 = [datetime]::Now; 14 = [int]500; 15 = [int]2; 18 = 'WSA-Next build_msi.ps1 (Windows Installer COM)'; 19 = [int]2
     }
     foreach ($kv in $summaryValues.GetEnumerator()) { [void](Inv $summary 'Property' $Set @([int]$kv.Key, $kv.Value)) }
