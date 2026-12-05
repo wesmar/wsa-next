@@ -3,6 +3,7 @@
 #include "nfc/Protocol.h"
 #include "nfc/Nci.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <iostream>
 #include <span>
@@ -192,10 +193,12 @@ void NciDataPacketFragmentation() {
     PacketView packet;
     CHECK(Parse(first, packet));
     CHECK(packet.messageType == kMessageData && packet.moreFragments);
-    CHECK(packet.groupOrConnection == 0 && packet.payload == firstPayload);
+    CHECK(packet.groupOrConnection == 0 && packet.payload.size() == firstPayload.size() &&
+          std::equal(packet.payload.begin(), packet.payload.end(), firstPayload.begin()));
     CHECK(Parse(second, packet));
     CHECK(packet.messageType == kMessageData && !packet.moreFragments);
-    CHECK(packet.groupOrConnection == 0 && packet.payload == secondPayload);
+    CHECK(packet.groupOrConnection == 0 && packet.payload.size() == secondPayload.size() &&
+          std::equal(packet.payload.begin(), packet.payload.end(), secondPayload.begin()));
 
     const std::vector<std::uint8_t> payload{0x90, 0x00, 0xA5};
     const std::vector<std::uint8_t> expected{0x10, 0x00, 0x03, 0x90, 0x00, 0xA5};
