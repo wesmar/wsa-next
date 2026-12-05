@@ -67,6 +67,11 @@ jobs:
       - name: Build x64 and ARM64 NFC HAL without AOSP
         run: bash android/tools/build-nfc-hal.sh out/nfc-hal
 
+      - name: Validate compiled Android NFC HAL artifacts
+        run: |
+          NDK_ROOT="$ANDROID_HOME/ndk/27.3.13750724"
+          bash tests/nfc/test-hal-artifacts.sh out/nfc-hal "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+
       - name: Patch Android system_ext images without AOSP
         shell: bash
         run: |
@@ -136,6 +141,10 @@ jobs:
       - name: Build WSA-Next
         shell: pwsh
         run: ./build.ps1 -Configuration Release -Platform ${{ matrix.platform }}
+
+      - name: Validate compiled Windows NFC bridge
+        shell: pwsh
+        run: ./tests/nfc/test-windows-artifact.ps1 -Platform ${{ matrix.platform }} -BinaryPath "${{ matrix.output_dir }}/WSA-Next.exe"
 
       - name: Package MSI and portable ZIP
         shell: pwsh
