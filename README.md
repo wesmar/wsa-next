@@ -1585,3 +1585,13 @@ Microsoft's `WSL2-Linux-Kernel` with AOSP ACK ports; the base commit, the patche
 configurations are in [`android/tools/kernel`](android/tools/kernel)), and Google Mobile Services and Google's
 apps are Google's: the MIT License does not cover them, this repository does not contain them,
 and the WSA package keeps Microsoft's identity only so that Windows integration works.
+
+
+## Star history
+
+<a href="https://gitstars.io/repo/github/wesmar/wsa-next">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://gitstars.io/api/embed/gitstars.svg?provider=github&repo=wesmar%2Fwsa-next&theme=dark&range=90d&metric=stars">
+    <img alt="GitHub star history for wesmar/wsa-next" src="https://gitstars.io/api/embed/gitstars.svg?provider=github&repo=wesmar%2Fwsa-next&theme=light&range=90d&metric=stars">
+  </picture>
+</a>
