@@ -10,14 +10,26 @@ scrolled it, as a mouse it did not.
 A left button gesture of the bridge now goes to the app as the touch screen's finger, from its
 ACTION_DOWN to its end, unless the pointer is over text. The app says so itself: TextView and the
 others ask for PointerIcon.TYPE_TEXT while a mouse hovers over text that can be edited or
-selected, and for another icon elsewhere. Over text the gesture stays a mouse's and selects. The
-other buttons, hover and the wheel are unchanged. Needs patch 0014.
+selected, and for another icon elsewhere. Over text the gesture stays a mouse's and selects. An
+icon counts only until the focused window changes. A finger has no buttons: its events carry none,
+and the ACTION_BUTTON_PRESS and ACTION_BUTTON_RELEASE of such a gesture are not injected. The other
+buttons, hover and the wheel are unchanged. Needs patch 0014.
 
 diff --git a/services/core/java/com/android/server/input/InputManagerService.java b/services/core/java/com/android/server/input/InputManagerService.java
-index abacc50..a2113fb 100644
+index abacc50..5dbccf9 100644
 --- a/services/core/java/com/android/server/input/InputManagerService.java
 +++ b/services/core/java/com/android/server/input/InputManagerService.java
-@@ -1061,6 +1061,12 @@ public class InputManagerService extends IInputManager.Stub
+@@ -975,6 +975,9 @@ public class InputManagerService extends IInputManager.Stub
+         MotionEvent wsaTouch = null;
+         try {
+             wsaTouch = wsaInputBridgeTouch(event, callingUid);
++            if (wsaTouch != null && wsaIsFingerButton(event, wsaTouch)) {
++                return true;  // a finger has no buttons: nothing to inject
++            }
+             result = mNative.injectInputEvent(wsaTouch != null ? wsaTouch : event, injectIntoUid,
+                     targetUid, mode, INJECTION_TIMEOUT_MILLIS,
+                     WindowManagerPolicy.FLAG_DISABLE_KEY_REPEAT
+@@ -1061,6 +1064,12 @@ public class InputManagerService extends IInputManager.Stub
          if (deviceId < 0) {
              return null;
          }
@@ -30,7 +42,7 @@ index abacc50..a2113fb 100644
          final Parcel parcel = Parcel.obtain();
          try {
              motion.writeToParcel(parcel, 0);
-@@ -1082,6 +1088,83 @@ public class InputManagerService extends IInputManager.Stub
+@@ -1082,6 +1091,94 @@ public class InputManagerService extends IInputManager.Stub
          }
      }
  
@@ -68,7 +80,19 @@ index abacc50..a2113fb 100644
 +        }
 +    }
 +
-+    /** A copy of a mouse event as the touch screen's finger, or null when it cannot be made. */
++    /** Whether a mouse event that became a finger's only tells about a button. */
++    private static boolean wsaIsFingerButton(InputEvent event, MotionEvent finger) {
++        final int action = finger.getActionMasked();
++        return event.isFromSource(InputDevice.SOURCE_MOUSE)
++                && !finger.isFromSource(InputDevice.SOURCE_MOUSE)
++                && (action == MotionEvent.ACTION_BUTTON_PRESS
++                        || action == MotionEvent.ACTION_BUTTON_RELEASE);
++    }
++
++    /**
++     * A copy of a mouse event as the touch screen's finger, which has no button pressed, or null
++     * when it cannot be made.
++     */
 +    private static MotionEvent wsaMouseAsFinger(MotionEvent motion, int deviceId) {
 +        final int count = motion.getPointerCount();
 +        final int history = motion.getHistorySize();
@@ -99,14 +123,13 @@ index abacc50..a2113fb 100644
 +                continue;
 +            }
 +            finger = MotionEvent.obtain(motion.getDownTime(), time, motion.getAction(), count,
-+                    properties, coords, motion.getMetaState(), motion.getButtonState(),
++                    properties, coords, motion.getMetaState(), 0 /* buttonState */,
 +                    motion.getXPrecision(), motion.getYPrecision(), deviceId,
 +                    motion.getEdgeFlags(), InputDevice.SOURCE_TOUCHSCREEN, motion.getDisplayId(),
 +                    motion.getFlags(), motion.getClassification());
 +            if (finger == null) {
 +                return null;
 +            }
-+            finger.setActionButton(motion.getActionButton());
 +        }
 +        return finger;
 +    }
@@ -114,11 +137,20 @@ index abacc50..a2113fb 100644
      @Override // Binder call
      public VerifiedInputEvent verifyInputEvent(InputEvent event) {
          Objects.requireNonNull(event, "event must not be null");
-@@ -1762,6 +1845,7 @@ public class InputManagerService extends IInputManager.Stub
+@@ -1762,6 +1859,7 @@ public class InputManagerService extends IInputManager.Stub
      public boolean setPointerIcon(PointerIcon icon, int displayId, int deviceId, int pointerId,
              IBinder inputToken) {
          Objects.requireNonNull(icon);
 +        mWsaPointerOverText = icon.getType() == PointerIcon.TYPE_TEXT;
          return mNative.setPointerIcon(icon, displayId, deviceId, pointerId, inputToken);
+     }
+ 
+@@ -2494,6 +2592,8 @@ public class InputManagerService extends IInputManager.Stub
+     // Native callback
+     @SuppressWarnings("unused")
+     private void notifyFocusChanged(IBinder oldToken, IBinder newToken) {
++        // WSA-Next: the icon was the old window's; the new one asks for its own on the next hover.
++        mWsaPointerOverText = false;
+         mWindowManagerCallbacks.notifyFocusChanged(oldToken, newToken);
      }
  
